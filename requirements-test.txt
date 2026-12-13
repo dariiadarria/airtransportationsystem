@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8,<10
+aiosmtpd>=1.4,<2
+pypdf>=5,<8
