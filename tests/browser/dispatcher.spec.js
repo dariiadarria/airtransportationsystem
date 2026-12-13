@@ -93,3 +93,33 @@ test("ошибка входа и локализованная ошибка ма�
   await expect(page.getByRole("heading", { name: "Расписание рейсов" })).toBeVisible();
   await expect(page.getByRole("row", { name: /АС 637/ })).toHaveCount(0);
 });
+
+
+test("диспетчер меняет статус, подтверждает архивирование и видит архив", async ({ page }, testInfo) => {
+  const number = testInfo.project.name === "yandex" ? "АС 698" : "АС 697";
+  const day = new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10);
+  const request = page.context().request;
+  expect((await request.post("/api/session", { data: { login, password } })).ok()).toBeTruthy();
+  const catalog = await (await request.get("/api/schedule/catalog")).json();
+  const flight = await request.post("/api/flights", { data: {
+    flight_number: number, origin_code: "SVO", destination_code: "KZN", fare: "5400",
+    aircraft_type_id: catalog.aircraft_types[0].id,
+    scheduled_departure: day + "T08:00", scheduled_arrival: day + "T10:00",
+  } });
+  expect(flight.ok()).toBeTruthy();
+  await page.goto("/");
+  const row = page.getByRole("row", { name: new RegExp(number) });
+  await row.getByText("Изменить статус", { exact: true }).click();
+  await row.getByLabel("Новый статус").selectOption("delayed");
+  await row.getByRole("button", { name: "Подтвердить статус" }).click();
+  await expect(row.getByText("Задержан", { exact: true })).toBeVisible();
+  await row.getByText("Изменить статус", { exact: true }).click();
+  await row.getByLabel("Новый статус").selectOption("cancelled");
+  await row.getByRole("button", { name: "Подтвердить статус" }).click();
+  await expect(row.getByText("Отменён", { exact: true })).toBeVisible();
+  await row.getByRole("button", { name: "В архив" }).click();
+  await row.getByRole("button", { name: "Подтвердить архивирование" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: "Архив рейсов" }).click();
+  await expect(row.getByText("Отменён", { exact: true })).toBeVisible();
+});

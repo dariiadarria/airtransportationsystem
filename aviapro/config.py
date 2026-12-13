@@ -25,6 +25,7 @@ class Settings:
     mail: MailSettings | None = None
     telegram_token: str | None = None
     pdf_font: str | None = None
+    web_dist: Path = PROJECT_ROOT / 'dist'
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -35,7 +36,7 @@ class Settings:
         local = values.get("AVIAPRO_LOCAL_HTTP") == "1"
         key_file = PROJECT_ROOT / ".local" / "pii-key"
         key = values.get("AVIAPRO_PII_KEY") or None
-        if key is None and local and key_file.is_file():
+        if key is None and (local or values.get("AVIAPRO_LOCAL_DATA") == "1") and key_file.is_file():
             key = key_file.read_text(encoding="ascii").strip()
 
         mail = None
@@ -65,4 +66,5 @@ class Settings:
             mail=mail,
             telegram_token=(values.get("AVIAPRO_TELEGRAM_TOKEN") or None) if external else None,
             pdf_font=values.get("AVIAPRO_PDF_FONT") or None,
+            web_dist=PROJECT_ROOT / (values.get("AVIAPRO_WEB_DIST") or "dist"),
         )

@@ -11,15 +11,17 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = "GET", data, signal } = {}) {
+export async function api(path, { method = "GET", data, signal, token } = {}) {
   let response;
   try {
     response = await fetch(`/api${path}`, {
       method,
       signal,
-      ...(data === undefined
-        ? {}
-        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
+      headers: {
+        ...(data === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      ...(data === undefined ? {} : { body: JSON.stringify(data) }),
     });
   } catch (error) {
     if (error.name === "AbortError") throw error;

@@ -20,15 +20,17 @@ export default defineConfig({
   workers: 1,
   projects,
   use: {
-    baseURL: "http://127.0.0.1:8011",
+    baseURL: "https://127.0.0.1:8444",
+    ignoreHTTPSErrors: true,
     viewport: { width: 1366, height: 768 },
     locale: "ru-RU",
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: `"${localPython}" -m uvicorn aviapro.main:create_app --factory --host 127.0.0.1 --port 8011`,
-    env: { AVIAPRO_LOCAL_HTTP: "1", AVIAPRO_DISABLE_EXTERNAL: "1" },
-    url: "http://127.0.0.1:8011",
+    command: `"${localPython}" -m aviapro.local_server --port 8444 --redirect-port 8011 --cert-dir .local/test-tls`,
+    env: { AVIAPRO_LOCAL_HTTP: "0", AVIAPRO_DISABLE_EXTERNAL: "1" },
+    url: "https://127.0.0.1:8444",
+    ignoreHTTPSErrors: true,
     reuseExistingServer: false,
   },
 });

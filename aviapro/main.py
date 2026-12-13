@@ -1,6 +1,5 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
-from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -34,6 +33,12 @@ FIELD_ERRORS = {
     "ticket_number": "Укажите 13-значный номер билета.",
     "code": "Укажите номер билета или штрихкод посадочного талона.",
     "seat_number": "Выберите место из списка.",
+    "starts_at": "Укажите местное время начала смены.",
+    "ends_at": "Укажите местное время окончания смены.",
+    "employee_id": "Выберите сотрудника.",
+    "status": "Выберите допустимый статус рейса.",
+    "fuel_kg": "Введите массу топлива от 0 до 50 000 кг с точностью до сотых.",
+    "employees": "Проверьте список сотрудников экипажа.",
     "weights": "Укажите вес каждого места багажа с точностью до сотых килограмма.",
 }
 
@@ -84,7 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     app.include_router(create_router(session_factory, settings, bot))
-    web = Path(__file__).resolve().parents[1] / "dist"
+    web = settings.web_dist
     if (web / "index.html").is_file():
         app.mount("/assets", StaticFiles(directory=web / "assets"), name="web-assets")
 

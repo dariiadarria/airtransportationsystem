@@ -96,6 +96,12 @@ def client(app_settings, engine):
                     role=Role.CHECK_IN_AGENT,
                     employee=Employee(full_name="Алексей Орлов", position="Сотрудник регистрации"),
                 ),
+                UserAccount(
+                    login="hr",
+                    password_hash=password_hash,
+                    role=Role.HR_MANAGER,
+                    employee=Employee(full_name="Марина Петрова", position="Менеджер по персоналу"),
+                ),
                 UserAccount(login="passenger", password_hash=password_hash, role=Role.PASSENGER),
                 UserAccount(login="passenger2", password_hash=password_hash, role=Role.PASSENGER),
             ]

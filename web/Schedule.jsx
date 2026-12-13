@@ -42,16 +42,53 @@ function FlightNotices() {
   );
 }
 
+function FlightAction({ flight, pending, onStatus, onArchive }) {
+  const [status, setStatus] = useState("");
+  const [confirmingArchive, setConfirmingArchive] = useState(false);
+  if (flight.archived_at || flight.status === "departed") return null;
+  if (flight.status === "cancelled") {
+    return confirmingArchive ? (
+      <div className="schedule-action" role="group" aria-label="Подтверждение архивирования">
+        <p>Перенести отменённый рейс в архив?</p>
+        <button type="button" className="button primary" disabled={pending} onClick={() => onArchive(flight)}>Подтвердить архивирование</button>
+        <button type="button" className="button secondary" onClick={() => setConfirmingArchive(false)}>Назад</button>
+      </div>
+    ) : <button type="button" className="button secondary row-button" disabled={pending}
+      onClick={() => setConfirmingArchive(true)}>В архив</button>;
+  }
+  return (
+    <details className="schedule-action">
+      <summary>Изменить статус</summary>
+      <form onSubmit={async (event) => {
+        event.preventDefault();
+        if (status && await onStatus(flight, status)) setStatus("");
+      }}>
+        <label><span>Новый статус</span>
+          <select value={status} onChange={(event) => setStatus(event.target.value)} disabled={pending}>
+            <option value="">Выберите статус</option>
+            {["delayed", "departed", "cancelled"].filter((value) => value !== flight.status).map((value) => (
+              <option key={value} value={value}>{statusNames[value]}</option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="button primary" disabled={pending || !status}>Подтвердить статус</button>
+      </form>
+    </details>
+  );
+}
+
 export function Schedule({ createHref, success, onDismiss, onError }) {
   const [flights, setFlights] = useState(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [openingId, setOpeningId] = useState(null);
+  const [archived, setArchived] = useState(false);
+  const [actionError, setActionError] = useState("");
   const [registrationMessage, setRegistrationMessage] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    api("/flights", { signal: controller.signal })
+    api(archived ? "/flights?archived=true" : "/flights", { signal: controller.signal })
       .then(setFlights)
       .catch((failure) => {
         if (failure.name === "AbortError") return;
@@ -59,26 +96,38 @@ export function Schedule({ createHref, success, onDismiss, onError }) {
         onError(failure);
       });
     return () => controller.abort();
-  }, [attempt, onError]);
+  }, [archived, attempt, onError]);
 
   const dates = new Set((flights ?? []).map((flight) => dateInput(flight.scheduled_departure)));
   const date = dates.size === 1 ? formatDate([...dates][0]) : "Все даты";
 
-  async function openRegistration(flight) {
+  async function updateFlight(flight, action, method, data, message) {
     setOpeningId(flight.id);
     setRegistrationMessage("");
-    setError("");
+    setActionError("");
     onDismiss();
     try {
-      const updated = await api(`/flights/${flight.id}/open-registration`, { method: "POST" });
-      setFlights((current) => current.map((item) => item.id === updated.id ? updated : item));
-      setRegistrationMessage(`Открыта регистрация на рейс ${updated.flight_number}.`);
+      const updated = await api("/flights/" + flight.id + "/" + action, { method, data });
+      setFlights((current) => updated
+        ? current.map((item) => item.id === updated.id ? updated : item)
+        : current.filter((item) => item.id !== flight.id));
+      setRegistrationMessage(message);
+      return true;
     } catch (failure) {
-      setError(failure.message);
+      setActionError(failure.message);
       onError(failure);
+      return false;
     } finally {
       setOpeningId(null);
     }
+  }
+
+  function switchArchive() {
+    setFlights(null);
+    setError("");
+    setActionError("");
+    setRegistrationMessage("");
+    setArchived((value) => !value);
   }
 
   function retry() {
@@ -90,13 +139,17 @@ export function Schedule({ createHref, success, onDismiss, onError }) {
     <>
       <div className="screen-heading schedule-heading">
         <div>
-          <h1>Расписание рейсов</h1>
+          <h1>{archived ? "Архив рейсов" : "Расписание рейсов"}</h1>
           <p>{date}<span className="subtitle-divider">/</span>Время местное для каждого аэропорта</p>
         </div>
-        <a className="button primary create-button" href={createHref} onClick={onDismiss}>
-          <span aria-hidden="true">+</span> Создать рейс
-        </a>
+        <div className="schedule-actions">
+          <button type="button" className="button secondary" disabled={openingId !== null} onClick={switchArchive}>{archived ? "К расписанию" : "Архив рейсов"}</button>
+          {!archived && <a className="button primary create-button" href={createHref} onClick={onDismiss}>
+            <span aria-hidden="true">+</span> Создать рейс
+          </a>}
+        </div>
       </div>
+      {actionError && <p className="alert" role="alert">{actionError}</p>}
       {(success || registrationMessage) && (
         <p className="notice success" role="status">{success || registrationMessage}</p>
       )}
@@ -123,7 +176,7 @@ export function Schedule({ createHref, success, onDismiss, onError }) {
             </thead>
             <tbody>
               {flights.length === 0 && (
-                <tr><td className="table-state" colSpan={7}>В расписании пока нет рейсов.</td></tr>
+                <tr><td className="table-state" colSpan={7}>{archived ? "В архиве пока нет рейсов." : "В расписании пока нет рейсов."}</td></tr>
               )}
               {flights.map((flight) => (
                 <tr key={flight.id}>
@@ -143,19 +196,21 @@ export function Schedule({ createHref, success, onDismiss, onError }) {
                   <td className={`status status-${flight.status}`}>{statusNames[flight.status]}</td>
                   <td>
                     <div className="flight-row-actions">
-                      {flight.status === "scheduled" && new Date(flight.scheduled_departure) > new Date() && (
+                      {!archived && flight.status === "scheduled" && new Date(flight.scheduled_departure) > new Date() && (
                         <button
                           type="button"
                           className="button secondary row-button"
                           disabled={openingId !== null}
-                          onClick={() => openRegistration(flight)}
+                          onClick={() => updateFlight(flight, "open-registration", "POST", undefined, "Открыта регистрация на рейс " + flight.flight_number + ".")}
                         >
                           {openingId === flight.id ? "Открытие…" : "Открыть регистрацию"}
                         </button>
                       )}
-                      <a className="button secondary row-button" href={`#/schedule/${flight.id}/edit`} onClick={onDismiss}>
-                        Открыть
-                      </a>
+                      {!archived && flight.status !== "cancelled" && flight.status !== "departed" &&
+                        <a className="button secondary row-button" href={"#/schedule/" + flight.id + "/edit"} onClick={onDismiss}>Открыть</a>}
+                      <FlightAction key={flight.status} flight={flight} pending={openingId !== null}
+                        onStatus={(item, status) => updateFlight(item, "status", "PUT", { status }, "Статус рейса " + item.flight_number + " обновлён.")}
+                        onArchive={(item) => updateFlight(item, "archive", "POST", undefined, "Рейс " + item.flight_number + " перенесён в архив.")} />
                     </div>
                   </td>
                 </tr>

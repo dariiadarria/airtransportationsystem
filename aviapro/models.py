@@ -130,6 +130,8 @@ class Flight(Base):
     gate: Mapped[str | None] = mapped_column(String(12))
     status: Mapped[str] = mapped_column(String(16), server_default=FlightStatus.SCHEDULED.value)
 
+    archived_at: Mapped[Timestamp | None]
+
     origin: Mapped[Airport] = relationship(foreign_keys=[origin_code], lazy="joined")
     destination: Mapped[Airport] = relationship(foreign_keys=[destination_code], lazy="joined")
     aircraft_type: Mapped[AircraftType] = relationship(lazy="joined")

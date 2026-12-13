@@ -125,3 +125,29 @@ def test_missing_flight_and_failed_edit_preserve_schedule(client, flight_payload
 
     assert response.status_code == 422
     assert client.get(f"/api/flights/{saved['id']}").json() == saved
+
+
+def test_dispatcher_status_and_archive_preserve_history(client, credentials, flight_payload):
+    flight = client.post("/api/flights", json=flight_payload).raise_for_status().json()
+    path = f"/api/flights/{flight['id']}"
+    assert client.post(f"{path}/archive").status_code == 409
+    assert client.put(f"{path}/status", json={"status": "invalid"}).status_code == 422
+
+    delayed = client.put(f"{path}/status", json={"status": "delayed"}).raise_for_status().json()
+    assert delayed["status"] == "delayed"
+    cancelled = client.put(f"{path}/status", json={"status": "cancelled"}).raise_for_status().json()
+    assert cancelled["status"] == "cancelled"
+    assert client.put(f"{path}/status", json={"status": "departed"}).status_code == 409
+    assert client.post(f"{path}/archive").status_code == 204
+    assert client.post(f"{path}/archive").status_code == 204
+    assert client.get("/api/flights").json() == []
+    archived = client.get("/api/flights", params={"archived": True}).raise_for_status().json()
+    assert len(archived) == 1
+    assert archived[0]["id"] == flight["id"] and archived[0]["archived_at"]
+    assert client.put(path, json=flight_payload).status_code == 409
+
+    client.post("/api/session", json=credentials("checkin")).raise_for_status()
+    messages = [row["message"] for row in client.get("/api/flight-notices").raise_for_status().json()]
+    assert len(messages) == 4
+    assert "перенесён в архив" in messages[0] and "отменён" in messages[1] and "задержан" in messages[2]
+    assert client.put(f"{path}/status", json={"status": "delayed"}).status_code == 403

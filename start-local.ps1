@@ -41,7 +41,8 @@ try {
         Invoke-Checked 'createdb' @('-h', '127.0.0.1', '-p', '55439', '-U', 'aviapro', 'aviapro')
     }
     $env:AVIAPRO_DATABASE_URL = "postgresql+psycopg://aviapro:${localPassword}@127.0.0.1:55439/aviapro"
-    $env:AVIAPRO_LOCAL_HTTP = '1'
+    $env:AVIAPRO_LOCAL_DATA = '1'
+    Remove-Item Env:AVIAPRO_LOCAL_HTTP -ErrorAction SilentlyContinue
     Invoke-Checked '.venv/Scripts/python.exe' @('-m', 'aviapro.local_setup')
     Invoke-Checked '.venv/Scripts/python.exe' @('-m', 'alembic', 'upgrade', 'head')
 
@@ -69,12 +70,21 @@ try {
     Invoke-Checked '.venv/Scripts/python.exe' @('-m', 'aviapro.seed', '--role', 'check_in_agent')
     Remove-Item Env:AVIAPRO_CHECK_IN_AGENT_PASSWORD
 
+    $hrPasswordFile = '.local/hr-password'
+    if (-not (Test-Path -LiteralPath $hrPasswordFile)) {
+        [Guid]::NewGuid().ToString('N') | Set-Content -NoNewline -Encoding ascii $hrPasswordFile
+    }
+    $env:AVIAPRO_HR_MANAGER_PASSWORD = Get-Content -Raw -LiteralPath $hrPasswordFile
+    Invoke-Checked '.venv/Scripts/python.exe' @('-m', 'aviapro.seed', '--role', 'hr_manager')
+    Remove-Item Env:AVIAPRO_HR_MANAGER_PASSWORD
+
     Invoke-Checked 'npm.cmd' @('run', 'build')
-    Write-Host 'АвиаПро: http://127.0.0.1:8000'
+    Write-Host 'АвиаПро: https://127.0.0.1:8443'
     Write-Host 'Диспетчер: dispatcher, пароль в .local/dispatcher-password.'
     Write-Host 'Пассажир: passenger, пароль в .local/passenger-password.'
+    Write-Host 'Менеджер по персоналу: hr, пароль в .local/hr-password.'
     Write-Host 'Сотрудник регистрации: checkin, пароль в .local/checkin-password.'
-    Invoke-Checked '.venv/Scripts/python.exe' @('-m', 'uvicorn', 'aviapro.main:create_app', '--factory', '--host', '127.0.0.1', '--port', '8000')
+    Invoke-Checked '.venv/Scripts/python.exe' @('-m', 'aviapro.local_server')
 }
 finally {
     Pop-Location

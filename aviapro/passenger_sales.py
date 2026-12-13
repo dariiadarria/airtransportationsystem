@@ -158,8 +158,14 @@ def reserve(
     return booking
 
 
-def find_booking(db: Session, reference: str, owner: int, *, lock: bool = False) -> Booking:
-    query = select(Booking).where(Booking.reference == reference.upper(), Booking.owner_id == owner)
+def find_booking(db: Session, reference: str, owner: int, *, lock: bool = False, lock_flight: bool = False) -> Booking:
+    filters = (Booking.reference == reference.upper(), Booking.owner_id == owner)
+    if lock_flight:
+        flight_id = db.scalar(select(Booking.flight_id).where(*filters))
+        if flight_id is None:
+            raise HTTPException(404, "Бронирование не найдено.")
+        find_flight(db, flight_id, lock=True)
+    query = select(Booking).where(*filters)
     if lock:
         query = query.with_for_update(of=Booking)
     booking = db.scalar(query)
@@ -265,6 +271,9 @@ def ticket_status(db: Session, number: str) -> TicketStatusView:
         flight_number=flight.flight_number,
         flight_status=flight.status,
         booking_status=booking.status,
+        seat_number=booking.seat_number,
+        origin_city=flight.origin.city,
+        destination_city=flight.destination.city,
         departure_at=flight_view(flight).scheduled_departure,
         gate=flight.gate,
     )

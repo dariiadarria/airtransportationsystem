@@ -62,7 +62,7 @@ def passenger_routes(
 
     @router.post("/passenger/bookings/{reference}/pay", response_model=BookingView)
     def pay(reference: str, payment: PaymentInput, db: Db, account: Account):
-        booking = sales.find_booking(db, reference, account.id, lock=True)
+        booking = sales.find_booking(db, reference, account.id, lock=True, lock_flight=True)
         sales.pay(db, booking, data, approved=payment.method == "demo-approved")
         sales.deliver(db, booking, data, settings)
         return sales.booking_view(booking, data, settings)

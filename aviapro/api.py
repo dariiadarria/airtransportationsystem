@@ -2,17 +2,18 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Path, Response
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from aviapro.checkin import open_registration
 from aviapro.checkin_api import checkin_routes
 from aviapro.config import Settings
+from aviapro.operations_api import operations_routes
 from aviapro.passenger_api import passenger_routes
 from aviapro.telegram import TelegramBot
 from aviapro.models import AircraftType, Airport, FlightNotice, Role, UserAccount
-from aviapro.schedule import find_flight, flight_view, list_flights, save_flight
-from aviapro.schemas import Account, Catalog, Credentials, FlightInput, FlightView, NoticeView
+from aviapro.schedule import archive_flight, change_status, find_flight, flight_view, list_flights, save_flight
+from aviapro.schemas import Account, Catalog, Credentials, FlightInput, FlightStatusInput, FlightView, NoticeView
 from aviapro.security import (
     SESSION_COOKIE,
     SESSION_LIFETIME,
@@ -105,10 +106,11 @@ def create_router(
         db: Annotated[Session, Depends(get_db)],
         _user: Annotated[UserAccount, Depends(dispatcher)],
         day: date | None = None,
+        archived: bool = False,
     ) -> list[FlightView]:
         if day is not None and not 1900 <= day.year < 9999:
             raise HTTPException(status_code=422, detail="Укажите корректную дату расписания.")
-        return list_flights(db, day)
+        return list_flights(db, day, archived=archived)
 
     @router.get("/flights/{flight_id}", response_model=FlightView)
     def get_flight(
@@ -143,14 +145,35 @@ def create_router(
     ) -> FlightView:
         return flight_view(open_registration(db, flight_id, user.id))
 
+    @router.put("/flights/{flight_id}/status", response_model=FlightView)
+    def set_flight_status(
+        flight_id: Annotated[int, Path(gt=0, le=2_147_483_647)],
+        payload: FlightStatusInput,
+        db: Annotated[Session, Depends(get_db)],
+        user: Annotated[UserAccount, Depends(dispatcher)],
+    ) -> FlightView:
+        return change_status(db, find_flight(db, flight_id, lock=True), payload.status, user.id)
+
+    @router.post("/flights/{flight_id}/archive", status_code=204)
+    def move_flight_to_archive(
+        flight_id: Annotated[int, Path(gt=0, le=2_147_483_647)],
+        db: Annotated[Session, Depends(get_db)],
+        user: Annotated[UserAccount, Depends(dispatcher)],
+    ) -> Response:
+        archive_flight(db, find_flight(db, flight_id, lock=True), user.id)
+        return Response(status_code=204)
+
     @router.get("/flight-notices", response_model=list[NoticeView])
     def notices(
         db: Annotated[Session, Depends(get_db)],
         user: Annotated[UserAccount, Depends(staff)],
     ) -> list[FlightNotice]:
+        visibility = FlightNotice.actor_id != user.id
+        if user.role == Role.DISPATCHER:
+            visibility = or_(visibility, FlightNotice.message.startswith("Предупреждение по загрузке рейса "))
         query = (
             select(FlightNotice)
-            .where(FlightNotice.actor_id != user.id)
+            .where(visibility)
             .order_by(FlightNotice.id.desc())
             .limit(20)
         )
@@ -158,6 +181,7 @@ def create_router(
 
     passenger_routes(router, get_db, current_user, settings, bot)
     checkin_routes(router, get_db, current_user, settings)
+    operations_routes(router, get_db, current_user, dispatcher)
     return router
 
 

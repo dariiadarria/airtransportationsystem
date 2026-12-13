@@ -285,4 +285,5 @@ def test_telegram_reads_ticket_over_protected_api_and_uses_real_reply_format(
     asyncio.run(exercise())
     assert "13-значный номер" in replies[0]
     assert "Запланирован" in replies[1] and "08:30" in replies[1]
+    assert "Оплачено" in replies[1] and "Москва → Казань" in replies[1] and "Место:" in replies[1]
     assert "Билет не найден" in replies[2]

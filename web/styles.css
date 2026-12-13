@@ -187,3 +187,12 @@ input::placeholder { color: #506782; font-weight: 500; }
   .flight-form { padding-inline: 16px; }
   .form-actions .button { flex: 1; min-width: 0; padding-inline: 10px; }
 }
+
+.schedule-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.schedule-actions .create-button { margin-top: 0; }
+.schedule-action { min-width: 144px; text-align: left; }
+.schedule-action summary { color: var(--blue-text); cursor: pointer; font-size: 13px; font-weight: 650; }
+.schedule-action form, .schedule-action label { display: grid; gap: 8px; }
+.schedule-action form, .schedule-action p { margin-top: 7px; }
+.schedule-action select { min-height: 36px; }
+.schedule-action .button { min-height: 36px; padding-inline: 8px; font-size: 13px; }

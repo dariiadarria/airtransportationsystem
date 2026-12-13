@@ -126,6 +126,7 @@ export function PassengerHeader({ route, user, onLogout, pending }) {
 function FlightSearch({ criteria, onError }) {
   const catalog = useData("/passenger/catalog", onError);
   const [error, setError] = useState("");
+  const [invalid, setInvalid] = useState({});
   const previousFare = criteria.get("max_fare") ?? "";
   const previousDay = criteria.get("day") ?? "";
   const [day, setDay] = useState(previousDay.length === 10 ? previousDay : "");
@@ -141,16 +142,24 @@ function FlightSearch({ criteria, onError }) {
   function submit(event) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
-    if (!values.origin_code || !values.destination_code || !event.currentTarget.elements.namedItem("day").validity.valid) {
+    const fields = {
+      origin_code: !values.origin_code,
+      destination_code: !values.destination_code,
+      day: !event.currentTarget.elements.namedItem("day").validity.valid,
+    };
+    if (Object.values(fields).some(Boolean)) {
+      setInvalid(fields);
       setError("Выбери аэропорты и дату вылета.");
       return;
     }
     if (values.origin_code === values.destination_code) {
+      setInvalid({ destination_code: true });
       setError("Аэропорты вылета и прилёта должны отличаться.");
       return;
     }
     const customInput = event.currentTarget.elements.namedItem("max_fare");
     if (priceChoice === "custom" && (!customInput.validity.valid || Number(customFare) < 1)) {
+      setInvalid({ max_fare: true });
       setError("Укажи предел стоимости в целых рублях больше нуля.");
       customInput.focus();
       return;
@@ -165,7 +174,7 @@ function FlightSearch({ criteria, onError }) {
     return (
       <label className="field">
         <span>{label}</span>
-        <select name={name} aria-label={label} defaultValue={criteria.get(name) || ""} required>
+        <select name={name} aria-label={label} defaultValue={criteria.get(name) || ""} aria-invalid={Boolean(invalid[name])} required>
           <option value="">Выбери аэропорт</option>
           {catalog.data.airports.map((option) => (
             <option key={option.code} value={option.code}>{option.city} · {option.code}</option>
@@ -190,6 +199,7 @@ function FlightSearch({ criteria, onError }) {
             <input
               name="day"
               type="date"
+              aria-invalid={Boolean(invalid.day)}
               {...dateLimits}
               value={day}
               onChange={(event) => {
@@ -204,6 +214,7 @@ function FlightSearch({ criteria, onError }) {
               <span>Цена билета</span>
               <select aria-label="Цена билета" value={priceChoice} onChange={(event) => {
                 setPriceChoice(event.target.value);
+                setInvalid({});
                 setError("");
               }}>
                 <option value="">Любая цена</option>
@@ -218,6 +229,7 @@ function FlightSearch({ criteria, onError }) {
                   name="max_fare"
                   type="text"
                   inputMode="numeric"
+                  aria-invalid={Boolean(invalid.max_fare)}
                   pattern="[0-9]+"
                   required
                   value={customFare}
@@ -225,6 +237,7 @@ function FlightSearch({ criteria, onError }) {
                     const value = event.currentTarget.value;
                     if (PRICE_DIGITS.test(value)) {
                       setCustomFare(value);
+                      setInvalid((current) => ({ ...current, max_fare: false }));
                       setError("");
                     }
                   }}
@@ -233,7 +246,7 @@ function FlightSearch({ criteria, onError }) {
             )}
           </div>
         </div>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <p className="form-error" role="alert">Введенные данные не соответствуют требованиям. {error}</p>}
         <div className="search-actions">
           <span>В одну сторону · 1 пассажир · Эконом</span>
           <button type="submit" className="button primary">Найти рейсы <span aria-hidden="true">→</span></button>

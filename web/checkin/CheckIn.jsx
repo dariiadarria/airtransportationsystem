@@ -172,7 +172,7 @@ function Manifest({ flightId, onError }) {
               <span>{method === "ticket" ? "Номер билета" : "Штрихкод посадочного талона"}</span>
               <input key={method} value={code} autoFocus autoComplete="off" disabled={lookup.pending}
                 inputMode={method === "ticket" ? "numeric" : "text"} maxLength={method === "ticket" ? 13 : 18}
-                aria-invalid={Boolean(validation)} onChange={(event) => {
+                aria-invalid={Boolean(validation || lookup.failure?.fields?.code)} onChange={(event) => {
                   const value = event.target.value.toUpperCase();
                   setCode(method === "ticket" ? value.replace(/[^0-9]/g, "") : value.replace(/[^0-9A-FP]/g, ""));
                   setValidation("");
@@ -180,7 +180,8 @@ function Manifest({ flightId, onError }) {
                 }} />
             </label>
             <button type="submit" className="button primary" disabled={lookup.pending}>Найти пассажира</button>
-            {validation ? <p className="form-error" role="alert">{validation}</p> : <Failure failure={lookup.failure} />}
+            {validation ? <p className="form-error" role="alert">Введенные данные не соответствуют требованиям. {validation}</p>
+              : <Failure failure={lookup.failure} />}
           </form>
         )}
       </section>
@@ -266,6 +267,8 @@ function Baggage({ data, path, onError }) {
   const [printFailed, setPrintFailed] = useState(data.manual_labels_allowed);
   const [manualAvailable, setManualAvailable] = useState(data.manual_labels_allowed);
   const [validation, setValidation] = useState("");
+  const [invalidWeights, setInvalidWeights] = useState([]);
+  const [invalidConfirmation, setInvalidConfirmation] = useState(false);
   const action = useAction(onError);
   const total = entries.reduce((sum, entry) => sum + (hundredthsOfKg(entry.value) || 0), 0);
   const excess = Math.max(0, total - allowance * 100) / 100;
@@ -277,6 +280,8 @@ function Baggage({ data, path, onError }) {
     setPrintFailed(false);
     setManualAvailable(false);
     setValidation("");
+    setInvalidWeights([]);
+    setInvalidConfirmation(false);
     action.clear();
   }
 
@@ -287,11 +292,14 @@ function Baggage({ data, path, onError }) {
 
   function save(event) {
     event.preventDefault();
-    if (entries.some(({ value }) => !validWeight.test(value) || hundredthsOfKg(value) <= 0)) {
+    const invalid = entries.filter(({ value }) => !validWeight.test(value) || hundredthsOfKg(value) <= 0);
+    if (invalid.length) {
+      setInvalidWeights(invalid.map(({ id }) => id));
       setValidation("Введите для каждого места вес больше 0 с точностью до двух знаков после запятой.");
       return;
     }
     if (excess > 0 && !confirmed) {
+      setInvalidConfirmation(true);
       setValidation("Подтвердите оплату перевеса перед сохранением веса.");
       return;
     }
@@ -322,7 +330,7 @@ function Baggage({ data, path, onError }) {
         <dl className="desk-details"><div><dt>Место</dt><dd>{passenger.seat_number}</dd></div><div><dt>Тариф</dt><dd>Эконом</dd></div><div><dt>Норма багажа</dt><dd>{weightLabel(allowance)}</dd></div></dl>
         {entries.map((entry, index) => <div className="desk-weight" key={entry.id}>
           <label><span>{index === 0 ? "Вес багажа, кг" : "Вес места " + (index + 1) + ", кг"}</span>
-            <input value={entry.value} inputMode="decimal" maxLength={7} placeholder="0,00" disabled={action.pending}
+            <input value={entry.value} inputMode="decimal" maxLength={7} placeholder="0,00" disabled={action.pending} aria-invalid={invalidWeights.includes(entry.id) || Boolean(action.failure?.fields?.weights)}
               onChange={(event) => {
                 const value = event.target.value;
                 if (/^\d{0,4}(?:[.,]\d{0,2})?$/.test(value)) edit(entries.map((item) => item.id === entry.id ? { ...item, value } : item));
@@ -338,10 +346,10 @@ function Baggage({ data, path, onError }) {
         </div>
         {excess > 0 && <div className="desk-overweight">
           <p>Превышение нормы на {weightLabel(excess)}. Доплату принимают вне системы.</p>
-          <label><input type="checkbox" checked={confirmed} disabled={action.pending}
+          <label><input type="checkbox" checked={confirmed} disabled={action.pending} aria-invalid={invalidConfirmation}
             onChange={(event) => edit(entries, event.target.checked)} /> Доплата вне системы подтверждена</label>
         </div>}
-        {validation && <p className="form-error" role="alert">{validation}</p>}
+        {validation && <p className="form-error" role="alert">Введенные данные не соответствуют требованиям. {validation}</p>}
         <Failure failure={action.failure} />
         {saved && <p className="muted" role="status">{entries.length ? "Вес багажа сохранён." : "Отметка об отсутствии багажа сохранена."}</p>}
         <div className="desk-actions">

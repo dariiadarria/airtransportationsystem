@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from re import compile
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, StringConstraints, field_validator
 
@@ -67,6 +67,12 @@ class Catalog(BaseModel):
     aircraft_types: list[AircraftTypeView]
 
 
+class FlightStatusInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["delayed", "departed", "cancelled"]
+
+
 class FlightView(BaseModel):
     id: int
     flight_number: str
@@ -76,6 +82,7 @@ class FlightView(BaseModel):
     scheduled_departure: datetime
     scheduled_arrival: datetime
     status: FlightStatus
+    archived_at: datetime | None = None
     fare: Fare | None = None
 
 

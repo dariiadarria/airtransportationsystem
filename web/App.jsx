@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
 import { FlightForm } from "./FlightForm.jsx";
 import { CHECKIN_HOME, CheckInWorkspace } from "./checkin/CheckIn.jsx";
+import { CREW_HOME, LOAD_HOME, CrewInbox, OperationsWorkspace } from "./operations/Operations.jsx";
 import { Schedule } from "./Schedule.jsx";
 import { PASSENGER_HOME, PassengerHeader, PassengerWorkspace } from "./passenger/Passenger.jsx";
 
@@ -20,14 +21,17 @@ function useRoute() {
 
 function Login({ onLogin, message }) {
   const [error, setError] = useState("");
+  const [invalid, setInvalid] = useState({});
   const [pending, setPending] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
     if (pending) return;
     const values = Object.fromEntries(new FormData(event.currentTarget));
-    if (!values.login.trim() || !values.password) {
-      setError("Введите логин и пароль.");
+    const fields = { login: !values.login.trim(), password: !values.password };
+    setInvalid(fields);
+    if (fields.login || fields.password) {
+      setError("Введенные данные не соответствуют требованиям. Введите логин и пароль.");
       return;
     }
     setPending(true);
@@ -36,6 +40,7 @@ function Login({ onLogin, message }) {
       onLogin(await api("/session", { method: "POST", data: values }));
     } catch (failure) {
       setError(failure.message);
+      setInvalid(failure.fields ?? {});
     } finally {
       setPending(false);
     }
@@ -52,11 +57,11 @@ function Login({ onLogin, message }) {
           <form onSubmit={submit} noValidate>
             <label>
               <span>Логин</span>
-              <input name="login" autoComplete="username" placeholder="Введите логин" required maxLength={80} />
+              <input name="login" aria-invalid={Boolean(invalid.login)} autoComplete="username" placeholder="Введите логин" required maxLength={80} />
             </label>
             <label>
               <span>Пароль</span>
-              <input type="password" name="password" autoComplete="current-password" placeholder="Введите пароль" required maxLength={256} />
+              <input type="password" name="password" aria-invalid={Boolean(invalid.password)} autoComplete="current-password" placeholder="Введите пароль" required maxLength={256} />
             </label>
             {(error || message) && <p className="form-error" role="alert">{error || message}</p>}
             <button type="submit" className="button primary login-button" disabled={pending}>
@@ -69,22 +74,28 @@ function Login({ onLogin, message }) {
   );
 }
 
-function Header({ user, onLogout, pending }) {
+function Header({ user, route, onLogout, pending }) {
   const checkIn = user.role === "check_in_agent";
-  const home = checkIn ? CHECKIN_HOME : SCHEDULE;
+  const hr = user.role === "hr_manager";
+  const loading = route === LOAD_HOME || route.startsWith(LOAD_HOME + "/");
+  const home = checkIn ? CHECKIN_HOME : hr ? CREW_HOME : SCHEDULE;
+  const section = checkIn ? "Регистрация" : hr ? "Формирование экипажей" : "Расписание";
   return (
-    <header className={checkIn ? "header desk-header" : "header"}>
+    <header className={checkIn ? "header desk-header" : "header ops-header"}>
       <div className="header-inner">
         <a className="brand" href={home}>АвиаПро</a>
-        {(checkIn || user.role === "dispatcher") && (
+        {(checkIn || hr || user.role === "dispatcher") && (
           <nav aria-label="Основная навигация">
-            <a className="nav-active" href={home} aria-current="page">{checkIn ? "Регистрация" : "Расписание"}</a>
+            <a className={loading ? "ops-nav-link" : "nav-active"} href={home} aria-current={loading ? undefined : "page"}>{section}</a>
+            {user.role === "dispatcher" && <a className={loading ? "nav-active" : "ops-nav-link"} href={LOAD_HOME}
+              aria-current={loading ? "page" : undefined}>Контроль загрузки</a>}
           </nav>
         )}
         <div className="account">
           <div className="account-name">
             <strong>{user.full_name}</strong>
             {checkIn && <span>Сотрудник регистрации</span>}
+            {hr && <span>Менеджер по персоналу</span>}
             {user.role === "dispatcher" && <span>Диспетчер</span>}
           </div>
           <button type="button" className="button secondary" onClick={onLogout} disabled={pending}>
@@ -98,6 +109,7 @@ function Header({ user, onLogout, pending }) {
 
 export function App() {
   const route = useRoute();
+  const inboxToken = /^#\/crew-inbox\/([A-Za-z0-9_-]{43})$/.exec(route)?.[1];
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -118,15 +130,15 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (user?.role === "check_in_agent" && route !== CHECKIN_HOME && !route.startsWith(CHECKIN_HOME + "/")) {
-      window.location.replace(CHECKIN_HOME);
-    }
-  }, [route, user]);
+    if (inboxToken) return;
+    const home = { check_in_agent: CHECKIN_HOME, hr_manager: CREW_HOME }[user?.role];
+    if (home && route !== home && !route.startsWith(home + "/")) window.location.replace(home);
+  }, [route, user, inboxToken]);
 
   function login(account) {
     setUser(account);
     setMessage("");
-    const home = { passenger: PASSENGER_HOME, check_in_agent: CHECKIN_HOME };
+    const home = { passenger: PASSENGER_HOME, check_in_agent: CHECKIN_HOME, hr_manager: CREW_HOME };
     window.location.hash = home[account.role] ?? SCHEDULE;
   }
 
@@ -157,6 +169,7 @@ export function App() {
     window.location.hash = SCHEDULE;
   }
 
+  if (inboxToken) return <CrewInbox key={inboxToken} token={inboxToken} />;
   if (loading) return <main className="centered" role="status">Загрузка…</main>;
   if (!user) return <Login onLogin={login} message={message} />;
 
@@ -179,13 +192,17 @@ export function App() {
 
   return (
     <>
-      <Header user={user} onLogout={logout} pending={logoutPending} />
+      <Header user={user} route={route} onLogout={logout} pending={logoutPending} />
       <main className={user.role === "check_in_agent" ? "workspace desk-workspace" : "workspace"}>
         {message && <p className="alert" role="alert">{message}</p>}
         {user.role === "check_in_agent" ? (
           <CheckInWorkspace route={route} onError={handleError} />
+        ) : user.role === "hr_manager" ? (
+          <OperationsWorkspace key="crew" route={route} onError={handleError} />
         ) : user.role !== "dispatcher" ? (
           <p className="alert">У этой учётной записи нет доступа к расписанию диспетчера.</p>
+        ) : (route === LOAD_HOME || route.startsWith(LOAD_HOME + "/")) ? (
+          <OperationsWorkspace key="load" route={route} onError={handleError} load />
         ) : showForm ? (
           <FlightForm
             key={flightId ?? "new"}

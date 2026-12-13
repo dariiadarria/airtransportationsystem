@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from aviapro.config import Settings
 from aviapro.models import AircraftType, Airport, Employee, Role, SeatPosition, UserAccount
+from aviapro.operations_seed import issue_inbox_link, seed_operations
 from aviapro.security import PASSWORD_HASHER
 
 AIRPORTS = (
@@ -76,6 +77,7 @@ def training_arm(index: int, seats_per_row: int, rows: int) -> Decimal:
 
 STAFF_ACCOUNTS = {
     Role.DISPATCHER: ("dispatcher", "Илья Смирнов", "Диспетчер"),
+    Role.HR_MANAGER: ("hr", "Марина Петрова", "Менеджер по персоналу"),
     Role.CHECK_IN_AGENT: ("checkin", "Алексей Орлов", "Сотрудник регистрации"),
 }
 
@@ -83,9 +85,10 @@ STAFF_ACCOUNTS = {
 def main() -> None:
     parser = ArgumentParser()
     parser.add_argument(
-        "--role", choices=[Role.DISPATCHER.value, Role.PASSENGER.value, Role.CHECK_IN_AGENT.value],
+        "--role", choices=[role.value for role in Role],
         default=Role.DISPATCHER.value,
     )
+    parser.add_argument("--crew-inbox", metavar="STAFF_CODE")
     parser.add_argument("--login")
     parser.add_argument("--name")
     args = parser.parse_args()
@@ -99,8 +102,15 @@ def main() -> None:
     engine = create_engine(Settings.from_env().database_url, hide_parameters=True)
     try:
         with Session(engine) as db, db.begin():
+            if args.crew_inbox:
+                link = issue_inbox_link(db, args.crew_inbox)
+                if link is None:
+                    parser.error("Сотрудник с таким кодом не найден.")
+                print(link)
+                return
             if role == Role.DISPATCHER:
                 seed_catalog(db)
+                seed_operations(db)
             existing = db.scalar(select(UserAccount).where(UserAccount.login == login))
             if existing is not None:
                 if existing.role != role:

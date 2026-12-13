@@ -117,6 +117,9 @@ class TicketStatusView(BaseModel):
     flight_number: str
     flight_status: str
     booking_status: str
+    seat_number: str
+    origin_city: str
+    destination_city: str
     departure_at: datetime
     gate: str | None
 

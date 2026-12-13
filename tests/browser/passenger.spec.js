@@ -50,6 +50,7 @@ test("диспетчер создаёт рейс, пассажир покупа�
   await maximum.fill("0");
   await page.getByRole("button", { name: "Найти рейсы" }).click();
   await expect(page.getByRole("alert")).toContainText("больше нуля");
+  await expect(maximum).toHaveAttribute("aria-invalid", "true");
   await maximum.fill("");
   await maximum.pressSequentially("5000");
   await maximum.pressSequentially("-x");
