@@ -1,11 +1,11 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 
 from openpyxl import load_workbook
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from aviapro.models import FlightNotice
+from aviapro.models import Flight, FlightNotice
 from aviapro.operations_models import LoadCalculation
 from test_checkin import login
 from test_disruptions import ticketed, timed_flights
@@ -23,6 +23,12 @@ def test_reports_store_snapshots_and_export_all_three_types(client, credentials,
     yesterday = date.today() - timedelta(days=1)
     times = {"departure": f"{yesterday}T08:03", "arrival": f"{yesterday}T10:06"}
     assert client.put(actuals, json=times).status_code == 409
+    assert client.put(f"/api/flights/{flight['id']}/status", json={"status": "departed"}).status_code == 409
+    with Session(engine) as db, db.begin():
+        past_flight = db.get(Flight, flight["id"])
+        past_flight.scheduled_departure = datetime.combine(yesterday, datetime.min.time(), timezone.utc) + timedelta(hours=5)
+        past_flight.scheduled_arrival = past_flight.scheduled_departure + timedelta(hours=2)
+    report_input = {"start": str(yesterday), "end": str(yesterday)}
     client.put(f"/api/flights/{flight['id']}/status", json={"status": "departed"}).raise_for_status()
     assert client.put(actuals, json=times | {"arrival": f"{yesterday}T07:59"}).status_code == 422
     assert client.put(actuals, json={"departure": f"{day}T08:00"}).status_code == 422

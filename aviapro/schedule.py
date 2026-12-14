@@ -180,6 +180,9 @@ def change_status(db: Session, flight: Flight, status: str, actor_id: int) -> Fl
         raise HTTPException(409, "Рейс уже завершён или отменён.")
     if status in (FlightStatus.DELAYED, FlightStatus.CANCELLED):
         raise HTTPException(409, "Укажите причину и обработайте пассажиров в разделе «Управление рейсами».")
+    departure_time = flight.estimated_departure or flight.scheduled_departure
+    if departure_time > datetime.now(timezone.utc):
+        raise HTTPException(409, "Время вылета ещё не наступило. Дождитесь планового или расчётного времени.")
     if db.scalar(select(FlightDisruption.id).where(
         FlightDisruption.flight_id == flight.id, FlightDisruption.confirmed_at.is_(None)
     )) is not None:
