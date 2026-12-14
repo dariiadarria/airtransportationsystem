@@ -15,6 +15,7 @@ const statuses = {
 const deliveryLabels = {
   pending: "Ожидает отправки", accepted: "Принято сервером", delivered: "Доставлено",
   failed: "Не доставлено", not_configured: "Канал не настроен",
+  simulated: "В кабинете пассажира",
 };
 const money = new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB" });
 const when = (value) => formatDate(dateInput(value)) + " в " + timeInput(value);

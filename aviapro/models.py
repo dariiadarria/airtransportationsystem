@@ -114,6 +114,10 @@ class Flight(Base):
         CheckConstraint("origin_code <> destination_code", name="ck_flights_route"),
         CheckConstraint("scheduled_departure < scheduled_arrival", name="ck_flights_schedule"),
         CheckConstraint(
+            "actual_arrival IS NULL OR (actual_departure IS NOT NULL AND actual_arrival > actual_departure)",
+            name="ck_flights_actual_times",
+        ),
+        CheckConstraint(
             "status IN ('scheduled', 'check_in', 'delayed', 'departed', 'cancelled')",
             name="ck_flights_status",
         ),
@@ -132,6 +136,8 @@ class Flight(Base):
 
     archived_at: Mapped[Timestamp | None]
     estimated_departure: Mapped[Timestamp | None]
+    actual_departure: Mapped[Timestamp | None]
+    actual_arrival: Mapped[Timestamp | None]
 
     origin: Mapped[Airport] = relationship(foreign_keys=[origin_code], lazy="joined")
     destination: Mapped[Airport] = relationship(foreign_keys=[destination_code], lazy="joined")

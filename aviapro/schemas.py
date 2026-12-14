@@ -73,6 +73,13 @@ class FlightStatusInput(BaseModel):
     status: Literal["delayed", "departed", "cancelled"]
 
 
+class FlightActualsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    departure: NaiveDatetime
+    arrival: NaiveDatetime | None = None
+
+
 class FlightView(BaseModel):
     id: int
     flight_number: str
@@ -84,6 +91,8 @@ class FlightView(BaseModel):
     status: FlightStatus
     archived_at: datetime | None = None
     estimated_departure: datetime | None = None
+    actual_departure: datetime | None = None
+    actual_arrival: datetime | None = None
     fare: Fare | None = None
 
 

@@ -20,8 +20,9 @@ class MailSettings:
 
 @dataclass(frozen=True)
 class SmsSettings:
-    api_id: str
+    api_id: str = ""
     sender: str | None = None
+    demo: bool = False
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,8 @@ class Settings:
             )
         api_id = values.get("AVIAPRO_SMS_API_ID") or ""
         sender = values.get("AVIAPRO_SMS_FROM") or None
-        sms = SmsSettings(api_id, sender) if external and api_id else None
+        demo_sms = values.get("AVIAPRO_SMS_DEMO") == "1"
+        sms = SmsSettings("" if demo_sms else api_id, sender, demo_sms) if external and (demo_sms or api_id) else None
 
         def amount(key):
             value = Decimal(values.get(key) or "1200.00")

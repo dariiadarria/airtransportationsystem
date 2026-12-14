@@ -11,10 +11,11 @@ from aviapro.config import Settings
 from aviapro.disruption_api import disruption_routes
 from aviapro.operations_api import operations_routes
 from aviapro.passenger_api import passenger_routes
+from aviapro.reports import report_routes
 from aviapro.telegram import TelegramBot
 from aviapro.models import AircraftType, Airport, FlightNotice, Role, UserAccount
-from aviapro.schedule import archive_flight, change_status, find_flight, flight_view, list_flights, save_flight
-from aviapro.schemas import Account, Catalog, Credentials, FlightInput, FlightStatusInput, FlightView, NoticeView
+from aviapro.schedule import archive_flight, change_status, find_flight, flight_view, list_flights, record_actuals, save_flight
+from aviapro.schemas import Account, Catalog, Credentials, FlightActualsInput, FlightInput, FlightStatusInput, FlightView, NoticeView
 from aviapro.security import (
     SESSION_COOKIE,
     SESSION_LIFETIME,
@@ -155,6 +156,15 @@ def create_router(
     ) -> FlightView:
         return change_status(db, find_flight(db, flight_id, lock=True), payload.status, user.id)
 
+    @router.put("/flights/{flight_id}/actuals", response_model=FlightView)
+    def set_flight_actuals(
+        flight_id: Annotated[int, Path(gt=0, le=2_147_483_647)],
+        payload: FlightActualsInput,
+        db: Annotated[Session, Depends(get_db)],
+        _user: Annotated[UserAccount, Depends(dispatcher)],
+    ) -> FlightView:
+        return record_actuals(db, find_flight(db, flight_id, lock=True), payload)
+
     @router.post("/flights/{flight_id}/archive", status_code=204)
     def move_flight_to_archive(
         flight_id: Annotated[int, Path(gt=0, le=2_147_483_647)],
@@ -184,6 +194,7 @@ def create_router(
     checkin_routes(router, get_db, current_user, settings)
     operations_routes(router, get_db, current_user, dispatcher)
     disruption_routes(router, get_db, dispatcher, settings)
+    report_routes(router, get_db, dispatcher, settings)
     return router
 
 

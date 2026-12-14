@@ -2,7 +2,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from aviapro.config import Settings
-from aviapro import disruption_models, operations_models
+from aviapro import disruption_models, operations_models, report_models
 from aviapro.models import Base
 
 

@@ -66,6 +66,8 @@ def transport(delivery, passenger, settings):
         message.set_content(delivery.message)
         send_message(settings.mail, message)
         return "accepted"
+    if settings.sms.demo:
+        return "simulated"
     delivery.provider_id, state = send_sms(settings.sms, passenger.phone, delivery.message)
     return state
 

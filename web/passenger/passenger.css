@@ -6,12 +6,13 @@
 .passenger-header-inner {
   display: grid;
   min-height: 84px;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: 1fr auto minmax(max-content, 1fr);
   align-items: center;
   gap: 30px;
 }
 
-.passenger-header-inner > button { justify-self: end; min-width: 112px; min-height: 50px; }
+.passenger-header-actions { display: flex; justify-content: flex-end; justify-self: end; align-items: center; gap: 8px; }
+.passenger-header-actions > .button { min-height: 50px; }
 .passenger-menu { position: relative; justify-self: end; z-index: 1; }
 .passenger-menu summary { min-height: 50px; min-width: 154px; cursor: pointer; list-style: none; }
 .passenger-menu summary::-webkit-details-marker { display: none; }
@@ -182,7 +183,8 @@
   .passenger-header-inner { grid-template-columns: 1fr auto; min-height: 65px; gap: 0; }
   .purchase-steps { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; min-height: 40px; }
   .purchase-steps li { font-size: 12px; gap: 3px; padding: 0 4px; }
-  .passenger-header-inner > button { min-width: 0; min-height: 40px; margin-block: 5px; }
+  .passenger-header-actions > .button, .passenger-menu summary { min-width: 0; min-height: 40px; margin-block: 5px; padding-inline: 8px; }
+  .passenger-menu summary { max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .passenger-workspace { padding-top: 24px; }
   .passenger-workspace h1 { font-size: 30px; }
   .search-hero { grid-template-columns: 1fr; min-height: 185px; }

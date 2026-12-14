@@ -110,9 +110,9 @@ test("диспетчер меняет статус, подтверждает а�
   await page.goto("/");
   const row = page.getByRole("row", { name: new RegExp(number) });
   for (const [status, label] of [["delayed", "Задержан"], ["cancelled", "Отменён"]]) {
-    await row.getByText("Изменить статус", { exact: true }).click();
-    await row.getByLabel("Новый статус").selectOption(status);
-    await row.getByRole("button", { name: "Подтвердить статус" }).click();
+    await row.getByRole("link", { name: "Управление рейсом" }).click();
+    if (status === "cancelled") await page.getByRole("button", { name: "Оформить новое изменение" }).click();
+    await page.getByRole("button", { name: status === "delayed" ? "Оформить задержку" : "Оформить отмену" }).click();
     await page.getByLabel("Категория причины").selectOption("carrier");
     await page.getByLabel("Причина", { exact: true }).fill("Технические работы");
     if (status === "delayed") await page.getByLabel(/Расчётное время вылета/).fill(day + "T12:00");

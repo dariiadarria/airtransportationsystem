@@ -93,6 +93,12 @@ class TicketView(BaseModel):
     email_status: Literal["sent", "failed", "not_configured", "pending"]
 
 
+class PurchasedTicket(BaseModel):
+    reference: str
+    ticket_number: str
+    flight: FlightView
+
+
 class BookingView(BaseModel):
     reference: str
     seat_number: str
@@ -101,6 +107,7 @@ class BookingView(BaseModel):
     flight: FlightView
     passenger: PassengerRecord
     ticket: TicketView | None
+    demo_sms: list[str] = Field(default_factory=list)
 
 
 class PaymentInput(BaseModel):

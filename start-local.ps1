@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath $PSScriptRoot
 
 function Invoke-Checked {
@@ -12,7 +12,7 @@ try {
         Invoke-Checked 'python' @('-m', 'venv', '.venv')
         Invoke-Checked '.venv/Scripts/python.exe' @('-m', 'pip', 'install', '-r', 'requirements-test.txt')
     }
-    & .\.venv\Scripts\python.exe -c 'import dotenv, reportlab, aiosmtpd, pypdf' 2>$null
+    & .\.venv\Scripts\python.exe -c 'import dotenv, reportlab, aiosmtpd, pypdf, openpyxl' 2>$null
     if ($LASTEXITCODE -ne 0) {
         Invoke-Checked '.venv/Scripts/python.exe' @('-m', 'pip', 'install', '-r', 'requirements-test.txt')
     }

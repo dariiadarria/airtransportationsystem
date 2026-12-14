@@ -8,19 +8,21 @@ from sqlalchemy.orm import Session
 from aviapro import passenger_sales as sales
 from aviapro.config import Settings
 from aviapro.documents import qr_svg, ticket_pdf
-from aviapro.models import Airport, Role, UserAccount
+from aviapro.models import Airport, Booking, BookingStatus, Flight, Role, Ticket, UserAccount
 from aviapro.passenger_data import PassengerData
 from aviapro.passenger_schemas import (
     BookingView,
     FlightSearch,
     PassengerCatalog,
     PaymentInput,
+    PurchasedTicket,
     ReserveInput,
     SaleFlight,
     TelegramView,
     TicketLookup,
     TicketStatusView,
 )
+from aviapro.schedule import flight_view
 from aviapro.telegram import TelegramBot
 
 
@@ -52,29 +54,43 @@ def passenger_routes(
     def sale_flight(flight_id: int, db: Db, _account: Account):
         return sales.sale_flight(db, flight_id)
 
+    @router.get("/passenger/tickets", response_model=list[PurchasedTicket])
+    def purchased_tickets(db: Db, account: Account):
+        tickets = db.execute(
+            select(Booking.reference, Ticket.ticket_number, Flight).select_from(Booking)
+            .join(Ticket, Ticket.booking_id == Booking.id)
+            .join(Flight, Flight.id == Booking.flight_id)
+            .where(Booking.owner_id == account.id, Booking.status == BookingStatus.PAID)
+            .order_by(Ticket.issued_at.desc(), Booking.id.desc())
+        )
+        return [
+            PurchasedTicket(reference=reference, ticket_number=number, flight=flight_view(flight))
+            for reference, number, flight in tickets
+        ]
+
     @router.post("/passenger/bookings", response_model=BookingView, status_code=201)
     def reserve(payload: ReserveInput, db: Db, account: Account):
-        return sales.booking_view(sales.reserve(db, account, payload, data), data, settings)
+        return sales.booking_view(db, sales.reserve(db, account, payload, data), data, settings)
 
     @router.get("/passenger/bookings/{reference}", response_model=BookingView)
     def read_booking(reference: str, db: Db, account: Account):
-        return sales.booking_view(sales.find_booking(db, reference, account.id), data, settings)
+        return sales.booking_view(db, sales.find_booking(db, reference, account.id), data, settings)
 
     @router.post("/passenger/bookings/{reference}/pay", response_model=BookingView)
     def pay(reference: str, payment: PaymentInput, db: Db, account: Account):
         booking = sales.find_booking(db, reference, account.id, lock=True, lock_flight=True)
         sales.pay(db, booking, data, approved=payment.method == "demo-approved")
         sales.deliver(db, booking, data, settings)
-        return sales.booking_view(booking, data, settings)
+        return sales.booking_view(db, booking, data, settings)
 
     @router.post("/passenger/bookings/{reference}/cancel", response_model=BookingView)
     def cancel(reference: str, db: Db, account: Account):
         booking = sales.find_booking(db, reference, account.id, lock=True)
         sales.cancel(db, booking)
-        return sales.booking_view(booking, data, settings)
+        return sales.booking_view(db, booking, data, settings)
 
     def issued_ticket(reference: str, db: Db, account: Account) -> BookingView:
-        view = sales.booking_view(sales.find_booking(db, reference, account.id), data, settings)
+        view = sales.booking_view(db, sales.find_booking(db, reference, account.id), data, settings)
         if view.ticket is None:
             raise HTTPException(status_code=404, detail="Билет ещё не выпущен.")
         return view
@@ -101,7 +117,7 @@ def passenger_routes(
         if settings.mail is None:
             raise HTTPException(status_code=503, detail="Отправка почты пока не настроена.")
         sales.deliver(db, booking, data, settings)
-        return sales.booking_view(booking, data, settings)
+        return sales.booking_view(db, booking, data, settings)
 
     @router.get("/passenger/bookings/{reference}/telegram", response_model=TelegramView)
     def telegram_info(reference: str, db: Db, account: Account):

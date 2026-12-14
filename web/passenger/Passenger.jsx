@@ -110,14 +110,17 @@ export function PassengerHeader({ route, user, onLogout, pending }) {
             </li>
           ))}
         </ol>
-        {path === PASSENGER_HOME ? (
-          <details className="passenger-menu">
-            <summary className="button secondary">
-              {user.full_name === user.login ? "Пассажир" : user.full_name} <span aria-hidden="true">▾</span>
-            </summary>
-            {logout}
-          </details>
-        ) : logout}
+        <div className="passenger-header-actions">
+          <a className="button secondary" href={PASSENGER_HOME + "/tickets"}>Мои билеты</a>
+          {path === PASSENGER_HOME ? (
+            <details className="passenger-menu">
+              <summary className="button secondary">
+                {user.full_name === user.login ? "Пассажир" : user.full_name} <span aria-hidden="true">▾</span>
+              </summary>
+              {logout}
+            </details>
+          ) : logout}
+        </div>
       </div>
     </header>
   );
@@ -594,6 +597,12 @@ function ElectronicTicket({ booking, onError }) {
           <strong>Билет № {ticket.ticket_number}</strong>
         </div>
       </article>
+      {current.demo_sms?.length > 0 && (
+        <details className="passenger-card ticket-details" open>
+          <summary>Входящие SMS</summary>
+          <ul>{current.demo_sms.map((message, index) => <li key={index}>{message}</li>)}</ul>
+        </details>
+      )}
       <details className="passenger-card ticket-details">
         <summary>Детали перелёта</summary>
         <p>{flight.origin.city} · {flight.origin.code} → {flight.destination.city} · {flight.destination.code}</p>
@@ -654,6 +663,25 @@ function CurrentBooking({ reference, page, onError, onNotice }) {
     : <BookingReview booking={booking} onError={onError} onNotice={onNotice} />;
 }
 
+function PurchasedTickets({ onError }) {
+  const resource = useData("/passenger/tickets", onError);
+  return (
+    <>
+      <div className="passenger-heading"><h1>Мои билеты</h1></div>
+      {!resource.data ? <LoadState resource={resource} /> : resource.data.length ? (
+        <ul className="passenger-card ticket-details">
+          {resource.data.map(({ reference, ticket_number, flight }) => (
+            <li key={reference}>
+              <p>{flight.flight_number} · {flight.origin.city} → {flight.destination.city} · {formatDate(dateInput(flight.scheduled_departure))}</p>
+              <a className="button secondary" href={bookingHref(reference, "ticket")}>Открыть билет № {ticket_number}</a>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="notice">У вас пока нет купленных билетов.</p>}
+    </>
+  );
+}
+
 export function PassengerWorkspace({ route, onError }) {
   const [notice, setNotice] = useState("");
   const [path, query] = route.slice(PASSENGER_HOME.length).split("?");
@@ -663,6 +691,7 @@ export function PassengerWorkspace({ route, onError }) {
 
   if (flight) return <PassengerForm key={flight[1]} flightId={flight[1]} criteria={criteria} onError={onError} />;
   if (booking) return <CurrentBooking key={`${booking[1]}/${booking[2] ?? ""}`} reference={booking[1]} page={booking[2]} onError={onError} onNotice={setNotice} />;
+  if (path === "/tickets") return <PurchasedTickets onError={onError} />;
   if (path === "/results" && criteria.has("day")) return <Results key={query} criteria={criteria} onError={onError} notice={notice} />;
   return <FlightSearch key={query ?? "search"} criteria={criteria} onError={onError} />;
 }

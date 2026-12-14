@@ -174,11 +174,35 @@ def test_delay_without_alternatives_and_delivery_retry(client, credentials, flig
         final = retried.get(path).json()["passengers"][0]["notifications"]
         assert final["email"]["status"] == "accepted" and final["email"]["attempts"] == 2
         assert final["sms"]["status"] == "delivered" and len(calls) == 1
+        demo = replace(settings, sms=SmsSettings(demo=True))
+        with Session(engine) as db, db.begin():
+            delivery = db.get(NotificationDelivery, notice["sms"]["id"])
+            delivery.status = "failed"
+        retried.post(sms_path).raise_for_status()
+
+        def unexpected_sms(*_):
+            raise AssertionError("Demo mode contacted the SMS provider")
+
+        monkeypatch.setattr(outbox, "send_sms", unexpected_sms)
+        assert outbox.process_one(factory, demo)
+        simulated = retried.get(path).json()["passengers"][0]["notifications"]["sms"]
+        assert simulated["status"] == "simulated"
         retried.post(email_path).raise_for_status()
         assert not outbox.process_one(factory, settings)
         ticket = retried.post("/api/bot/ticket-status", headers={"Authorization": "Bearer stage-five-test"},
                               json={"ticket_number": paid["ticket"]["ticket_number"]}).raise_for_status().json()
         assert ticket["estimated"] and ticket["departure_at"].startswith(f"{day}T11:00")
+    booking_path = f"/api/passenger/bookings/{paid['reference']}"
+    with TestClient(create_app(demo), base_url="https://testserver") as demo_client:
+        login(demo_client, credentials, "dispatcher")
+        assert demo_client.get(booking_path).status_code == 403
+        assert demo_client.get("/api/passenger/tickets").status_code == 403
+        login(demo_client, credentials, "passenger")
+        issued = demo_client.get("/api/passenger/tickets").raise_for_status().json()
+        assert [(item["reference"], item["ticket_number"]) for item in issued] == [
+            (paid["reference"], paid["ticket"]["ticket_number"])
+        ]
+        assert demo_client.get(booking_path).raise_for_status().json()["demo_sms"] == [notice["sms"]["message"]]
 
 
 def test_stale_rebooking_does_not_consume_a_seat_or_create_compensation(client, credentials, flight_payload, engine):

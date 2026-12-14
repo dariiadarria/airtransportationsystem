@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from aviapro.disruption_models import DisruptionPassenger, FlightDisruption
+from aviapro.disruption_models import DisruptionPassenger, FlightDisruption, NotificationDelivery
 from aviapro.config import Settings
 from aviapro.documents import ticket_pdf
 from aviapro.errors import invalid_fields
@@ -228,7 +228,7 @@ def latest_disruption(db, booking):
     ).first()
 
 
-def booking_view(booking: Booking, data: PassengerData, settings: Settings) -> BookingView:
+def booking_view(db: Session, booking: Booking, data: PassengerData, settings: Settings) -> BookingView:
     ticket = None
     if booking.ticket is not None:
         record = booking.ticket
@@ -242,9 +242,15 @@ def booking_view(booking: Booking, data: PassengerData, settings: Settings) -> B
         ticket = TicketView(
             ticket_number=record.ticket_number, issued_at=record.issued_at, email_status=email_status
         )
+    demo_sms = db.scalars(
+        select(NotificationDelivery.message).join(DisruptionPassenger)
+        .where(DisruptionPassenger.booking_id == booking.id, NotificationDelivery.channel == "sms",
+               NotificationDelivery.status == "simulated")
+        .order_by(NotificationDelivery.attempted_at.desc(), NotificationDelivery.id.desc())
+    ).all() if settings.sms and settings.sms.demo else []
     return BookingView(
         reference=booking.reference, status=booking.status, fare=booking.fare, seat_number=booking.seat_number,
-        flight=flight_view(booking.flight), passenger=data.decrypt(booking.passenger), ticket=ticket,
+        flight=flight_view(booking.flight), passenger=data.decrypt(booking.passenger), ticket=ticket, demo_sms=demo_sms,
     )
 
 
@@ -261,7 +267,7 @@ def deliver(
         return
 
     ticket.email_attempted_at = current_time()
-    view = booking_view(booking, data, settings)
+    view = booking_view(db, booking, data, settings)
     try:
         send_ticket(settings.mail, view, ticket_pdf(view, settings.pdf_font))
     except (OSError, SMTPException, RuntimeError):

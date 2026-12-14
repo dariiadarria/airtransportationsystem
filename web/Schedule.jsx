@@ -42,10 +42,25 @@ function FlightNotices() {
   );
 }
 
-function FlightAction({ flight, pending, onStatus, onArchive }) {
-  const [status, setStatus] = useState("");
+function FlightAction({ flight, pending, onStatus, onArchive, onActuals }) {
   const [confirmingArchive, setConfirmingArchive] = useState(false);
-  if (flight.archived_at || flight.status === "departed") return null;
+  if (flight.archived_at) return null;
+  if (flight.status === "departed") return (
+    <details className="schedule-action">
+      <summary>Фактическое время</summary>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        onActuals(flight, { departure: values.get("departure"), arrival: values.get("arrival") || null });
+      }}>
+        <label><span>Вылет ({flight.origin.code})</span><input type="datetime-local" name="departure" required
+          defaultValue={flight.actual_departure?.slice(0, 16) ?? ""} min="1900-01-01T00:00" max="9998-12-31T23:59" /></label>
+        <label><span>Прилёт ({flight.destination.code})</span><input type="datetime-local" name="arrival"
+          defaultValue={flight.actual_arrival?.slice(0, 16) ?? ""} min="1900-01-01T00:00" max="9998-12-31T23:59" /></label>
+        <button type="submit" className="button primary" disabled={pending}>Сохранить время</button>
+      </form>
+    </details>
+  );
   if (flight.status === "cancelled") {
     return confirmingArchive ? (
       <div className="schedule-action" role="group" aria-label="Подтверждение архивирования">
@@ -59,21 +74,7 @@ function FlightAction({ flight, pending, onStatus, onArchive }) {
   return (
     <details className="schedule-action">
       <summary>Изменить статус</summary>
-      <form onSubmit={async (event) => {
-        event.preventDefault();
-        if (status && await onStatus(flight, status)) setStatus("");
-      }}>
-        <label><span>Новый статус</span>
-          <select value={status} onChange={(event) => setStatus(event.target.value)} disabled={pending}>
-            <option value="">Выберите статус</option>
-            {["delayed", "departed", "cancelled"].filter((value) => value !== flight.status).map((value) => (
-              <option key={value} value={value}>{statusNames[value]}</option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="button primary" disabled={pending || !status}>Подтвердить статус</button>
-        <a className="button secondary" href={"#/flight-management/" + flight.id}>Управление рейсом</a>
-      </form>
+      <button type="button" className="button primary" disabled={pending} onClick={() => onStatus(flight)}>Отметить вылет</button>
     </details>
   );
 }
@@ -185,13 +186,11 @@ export function Schedule({ createHref, success, onDismiss, onError }) {
                   <td>{flight.origin.city} → {flight.destination.city}</td>
                   <td>
                     <time dateTime={flight.scheduled_departure}>{timeInput(flight.scheduled_departure)}</time>
-                    {dates.size > 1 && <span className="table-date">{formatDate(dateInput(flight.scheduled_departure))}</span>}
+                    <span className="table-date">{formatDate(dateInput(flight.scheduled_departure))}</span>
                   </td>
                   <td>
                     <time dateTime={flight.scheduled_arrival}>{timeInput(flight.scheduled_arrival)}</time>
-                    {dateInput(flight.scheduled_arrival) !== dateInput(flight.scheduled_departure) && (
-                      <span className="table-date">{formatDate(dateInput(flight.scheduled_arrival))}</span>
-                    )}
+                    <span className="table-date">{formatDate(dateInput(flight.scheduled_arrival))}</span>
                   </td>
                   <td>{flight.aircraft_type.name.replace(/^Airbus /, "")}</td>
                   <td className={`status status-${flight.status}`}>{statusNames[flight.status]}</td>
@@ -209,12 +208,11 @@ export function Schedule({ createHref, success, onDismiss, onError }) {
                       )}
                       {!archived && flight.status !== "cancelled" && flight.status !== "departed" &&
                         <a className="button secondary row-button" href={"#/schedule/" + flight.id + "/edit"} onClick={onDismiss}>Открыть</a>}
+                      {!archived && flight.status !== "departed" &&
+                        <a className="button secondary row-button" href={"#/flight-management/" + flight.id}>Управление рейсом</a>}
                       <FlightAction key={flight.status} flight={flight} pending={openingId !== null}
-                        onStatus={(item, status) => {
-                          if (status === "departed") return updateFlight(item, "status", "PUT", { status }, "Статус рейса " + item.flight_number + " обновлён.");
-                          window.location.hash = "#/flight-management/" + item.id + "?status=" + status;
-                          return true;
-                        }}
+                        onStatus={(item) => updateFlight(item, "status", "PUT", { status: "departed" }, "Статус рейса " + item.flight_number + " обновлён.")}
+                        onActuals={(item, data) => updateFlight(item, "actuals", "PUT", data, "Фактическое время рейса " + item.flight_number + " сохранено.")}
                         onArchive={(item) => updateFlight(item, "archive", "POST", undefined, "Рейс " + item.flight_number + " перенесён в архив.")} />
                     </div>
                   </td>

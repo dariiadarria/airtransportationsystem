@@ -185,10 +185,31 @@ def change_status(db: Session, flight: Flight, status: str, actor_id: int) -> Fl
     )) is not None:
         raise HTTPException(409, "Сначала завершите обработку задержки.")
     flight.status = status
+    flight.actual_departure = datetime.now(timezone.utc).replace(second=0, microsecond=0)
     db.add(FlightNotice(
         flight_id=flight.id, actor_id=actor_id,
         message=f"Рейс {flight.flight_number} вылетел.",
     ))
+    db.commit()
+    return flight_view(flight)
+
+
+def record_actuals(db: Session, flight: Flight, payload) -> FlightView:
+    if flight.status != FlightStatus.DEPARTED:
+        raise HTTPException(409, "Фактическое время можно указать для вылетевшего рейса.")
+    try:
+        departure = utc_at_airport(payload.departure, flight.origin.time_zone)
+        arrival = utc_at_airport(payload.arrival, flight.destination.time_zone) if payload.arrival else None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if arrival is not None and arrival <= departure:
+        raise HTTPException(422, "Фактический прилёт должен быть позже вылета.")
+    if (arrival or departure) > datetime.now(timezone.utc):
+        raise HTTPException(422, "Фактическое время не может быть в будущем.")
+    if flight.actual_arrival is not None and arrival is None:
+        raise HTTPException(422, "Укажите ранее зарегистрированное время прилёта.")
+    flight.actual_departure = departure
+    flight.actual_arrival = arrival
     db.commit()
     return flight_view(flight)
 
@@ -231,6 +252,8 @@ def flight_view(flight: Flight) -> FlightView:
         destination=flight.destination,
         aircraft_type=flight.aircraft_type,
         scheduled_departure=flight.scheduled_departure.astimezone(ZoneInfo(flight.origin.time_zone)),
+        actual_departure=flight.actual_departure.astimezone(ZoneInfo(flight.origin.time_zone)) if flight.actual_departure else None,
+        actual_arrival=flight.actual_arrival.astimezone(ZoneInfo(flight.destination.time_zone)) if flight.actual_arrival else None,
         scheduled_arrival=flight.scheduled_arrival.astimezone(ZoneInfo(flight.destination.time_zone)),
         status=flight.status,
         archived_at=flight.archived_at,

@@ -61,8 +61,12 @@ test("диспетчер обрабатывает задержку, перебр
   await page.screenshot({ path: testInfo.outputPath("disruption-deliveries.png") });
 
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
-  await loginRequest(request, "passenger");
-  await page.goto("/#/passenger/booking/" + reference + "/ticket");
+  await page.getByLabel("Логин").fill("passenger");
+  await page.getByLabel("Пароль").fill(password);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Мои билеты" })).toBeVisible();
+  await page.getByRole("link", { name: "Мои билеты" }).click();
+  await page.getByRole("link", { name: "Открыть билет № " + ticket.ticket_number }).click();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Электронный билет" })).toBeVisible();
   await expect(page.getByText(alternativeNumber, { exact: true })).toBeVisible();
