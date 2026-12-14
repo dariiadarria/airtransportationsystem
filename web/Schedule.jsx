@@ -72,6 +72,7 @@ function FlightAction({ flight, pending, onStatus, onArchive }) {
           </select>
         </label>
         <button type="submit" className="button primary" disabled={pending || !status}>Подтвердить статус</button>
+        <a className="button secondary" href={"#/flight-management/" + flight.id}>Управление рейсом</a>
       </form>
     </details>
   );
@@ -209,7 +210,11 @@ export function Schedule({ createHref, success, onDismiss, onError }) {
                       {!archived && flight.status !== "cancelled" && flight.status !== "departed" &&
                         <a className="button secondary row-button" href={"#/schedule/" + flight.id + "/edit"} onClick={onDismiss}>Открыть</a>}
                       <FlightAction key={flight.status} flight={flight} pending={openingId !== null}
-                        onStatus={(item, status) => updateFlight(item, "status", "PUT", { status }, "Статус рейса " + item.flight_number + " обновлён.")}
+                        onStatus={(item, status) => {
+                          if (status === "departed") return updateFlight(item, "status", "PUT", { status }, "Статус рейса " + item.flight_number + " обновлён.");
+                          window.location.hash = "#/flight-management/" + item.id + "?status=" + status;
+                          return true;
+                        }}
                         onArchive={(item) => updateFlight(item, "archive", "POST", undefined, "Рейс " + item.flight_number + " перенесён в архив.")} />
                     </div>
                   </td>

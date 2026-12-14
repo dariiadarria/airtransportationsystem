@@ -20,7 +20,7 @@ const cityPair = (flight) => flight.origin.city + " → " + flight.destination.c
 const day = (flight) => formatDate(dateInput(flight.scheduled_departure));
 const departure = (flight) => day(flight) + " в " + timeInput(flight.scheduled_departure);
 
-function useOperation(path, onError, options) {
+export function useOperation(path, onError, options) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [fields, setFields] = useState({});
@@ -74,16 +74,16 @@ function Heading({ title, flight }) {
   );
 }
 
-function Back({ href, children = "К списку рейсов" }) {
+export function Back({ href, children = "К списку рейсов" }) {
   return <a className="button secondary ops-back" href={href}>{children}</a>;
 }
 
-function Status({ operation }) {
+export function Status({ operation }) {
   if (operation.error) return <p className="alert" role="alert">{operation.error}</p>;
   return null;
 }
 
-function Pending({ operation }) {
+export function Pending({ operation }) {
   if (operation.error) return (
     <>
       <Status operation={operation} />
@@ -93,7 +93,7 @@ function Pending({ operation }) {
   return <p role="status" className="table-state">Загрузка…</p>;
 }
 
-function Table({ headers, children }) {
+export function Table({ headers, children }) {
   return (
     <div className="schedule-card ops-table">
       <table>

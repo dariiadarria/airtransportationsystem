@@ -131,6 +131,7 @@ class Flight(Base):
     status: Mapped[str] = mapped_column(String(16), server_default=FlightStatus.SCHEDULED.value)
 
     archived_at: Mapped[Timestamp | None]
+    estimated_departure: Mapped[Timestamp | None]
 
     origin: Mapped[Airport] = relationship(foreign_keys=[origin_code], lazy="joined")
     destination: Mapped[Airport] = relationship(foreign_keys=[destination_code], lazy="joined")

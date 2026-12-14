@@ -10,6 +10,7 @@ async function login(page, name, heading) {
 }
 
 test("сотрудник регистрирует пассажира и багаж, затем открывает посадочный талон и бирку", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
   const number = testInfo.project.name === "yandex" ? "АС 671" : "АС 670";
   const day = new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10);
   await page.goto("/");

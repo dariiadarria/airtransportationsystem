@@ -133,10 +133,19 @@ def test_dispatcher_status_and_archive_preserve_history(client, credentials, fli
     assert client.post(f"{path}/archive").status_code == 409
     assert client.put(f"{path}/status", json={"status": "invalid"}).status_code == 422
 
-    delayed = client.put(f"{path}/status", json={"status": "delayed"}).raise_for_status().json()
-    assert delayed["status"] == "delayed"
-    cancelled = client.put(f"{path}/status", json={"status": "cancelled"}).raise_for_status().json()
-    assert cancelled["status"] == "cancelled"
+    from datetime import date, timedelta
+    day = date.today() + timedelta(days=8)
+    disruption_path = f"/api/disruptions/flights/{flight['id']}"
+    reason = {"reason": "Технические работы", "reason_code": "carrier"}
+    assert client.put(f"{path}/status", json={"status": "delayed"}).status_code == 409
+    delayed = client.post(disruption_path, json=reason | {
+        "status": "delayed", "estimated_departure": f"{day}T08:30",
+    }).raise_for_status().json()
+    assert delayed["flight"]["status"] == "delayed"
+    client.post(f"{disruption_path}/{delayed['event']['id']}/confirm", json={"selections": []}).raise_for_status()
+    cancelled = client.post(disruption_path, json=reason | {"status": "cancelled"}).raise_for_status().json()
+    assert cancelled["flight"]["status"] == "cancelled"
+    client.post(f"{disruption_path}/{cancelled['event']['id']}/confirm", json={"selections": []}).raise_for_status()
     assert client.put(f"{path}/status", json={"status": "departed"}).status_code == 409
     assert client.post(f"{path}/archive").status_code == 204
     assert client.post(f"{path}/archive").status_code == 204

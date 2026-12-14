@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
 import { FlightForm } from "./FlightForm.jsx";
 import { CHECKIN_HOME, CheckInWorkspace } from "./checkin/CheckIn.jsx";
+import { DISRUPTIONS_HOME, DisruptionWorkspace } from "./operations/Disruptions.jsx";
 import { CREW_HOME, LOAD_HOME, CrewInbox, OperationsWorkspace } from "./operations/Operations.jsx";
 import { Schedule } from "./Schedule.jsx";
 import { PASSENGER_HOME, PassengerHeader, PassengerWorkspace } from "./passenger/Passenger.jsx";
@@ -78,6 +79,7 @@ function Header({ user, route, onLogout, pending }) {
   const checkIn = user.role === "check_in_agent";
   const hr = user.role === "hr_manager";
   const loading = route === LOAD_HOME || route.startsWith(LOAD_HOME + "/");
+  const managing = route === DISRUPTIONS_HOME || route.startsWith(DISRUPTIONS_HOME + "/");
   const home = checkIn ? CHECKIN_HOME : hr ? CREW_HOME : SCHEDULE;
   const section = checkIn ? "Регистрация" : hr ? "Формирование экипажей" : "Расписание";
   return (
@@ -86,9 +88,11 @@ function Header({ user, route, onLogout, pending }) {
         <a className="brand" href={home}>АвиаПро</a>
         {(checkIn || hr || user.role === "dispatcher") && (
           <nav aria-label="Основная навигация">
-            <a className={loading ? "ops-nav-link" : "nav-active"} href={home} aria-current={loading ? undefined : "page"}>{section}</a>
+            <a className={loading || managing ? "ops-nav-link" : "nav-active"} href={home} aria-current={loading || managing ? undefined : "page"}>{section}</a>
             {user.role === "dispatcher" && <a className={loading ? "nav-active" : "ops-nav-link"} href={LOAD_HOME}
               aria-current={loading ? "page" : undefined}>Контроль загрузки</a>}
+            {user.role === "dispatcher" && <a className={managing ? "nav-active" : "ops-nav-link"} href={DISRUPTIONS_HOME}
+              aria-current={managing ? "page" : undefined}>Управление рейсами</a>}
           </nav>
         )}
         <div className="account">
@@ -203,6 +207,8 @@ export function App() {
           <p className="alert">У этой учётной записи нет доступа к расписанию диспетчера.</p>
         ) : (route === LOAD_HOME || route.startsWith(LOAD_HOME + "/")) ? (
           <OperationsWorkspace key="load" route={route} onError={handleError} load />
+        ) : (route === DISRUPTIONS_HOME || route.startsWith(DISRUPTIONS_HOME + "/")) ? (
+          <DisruptionWorkspace route={route} onError={handleError} />
         ) : showForm ? (
           <FlightForm
             key={flightId ?? "new"}

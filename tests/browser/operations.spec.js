@@ -95,9 +95,10 @@ test("формирование экипажа, личное уведомлени
   await expect(messageRow).toBeVisible();
   await messageRow.getByRole("button", { name: "Отметить прочитанным" }).click();
   await expect(messageRow.getByText("Прочитано", { exact: true })).toBeVisible();
+  await inbox.close();
+  await page.bringToFront();
   await expect(recipient).toContainText("Прочитано", { timeout: 8000 });
   await expect(page.getByText("Доставлено 6. Прочитано 1.", { exact: true })).toBeVisible();
-  await inbox.close();
 
   await page.getByRole("link", { name: "К списку рейсов" }).click();
   await page.getByRole("link", { name: "График смен" }).click();

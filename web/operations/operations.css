@@ -52,6 +52,9 @@
 .ops-shift-row { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; }
 .ops-shift .alert { margin-bottom: 0; }
 
+.disruption-form, .disruption-preview { margin-top: 20px; }
+.disruption-preview { margin-bottom: 16px; }
+.disruption-preview p + p { margin-top: 10px; }
 .ops-offload { display: grid; justify-items: start; gap: 8px; text-align: left; }
 .ops-offload label { display: flex; align-items: center; gap: 7px; }
 .ops-offload input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; }

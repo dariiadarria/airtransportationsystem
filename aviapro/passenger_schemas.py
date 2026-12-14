@@ -95,6 +95,7 @@ class TicketView(BaseModel):
 
 class BookingView(BaseModel):
     reference: str
+    seat_number: str
     status: Literal["awaiting_payment", "paid", "cancelled"]
     fare: Fare
     flight: FlightView
@@ -121,6 +122,9 @@ class TicketStatusView(BaseModel):
     origin_city: str
     destination_city: str
     departure_at: datetime
+    estimated: bool = False
+    previous_flight_number: str | None = None
+    previous_flight_status: str | None = None
     gate: str | None
 
 

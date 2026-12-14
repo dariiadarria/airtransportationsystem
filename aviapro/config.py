@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from decimal import Decimal
 from os import environ
 from pathlib import Path
 
@@ -18,6 +19,12 @@ class MailSettings:
 
 
 @dataclass(frozen=True)
+class SmsSettings:
+    api_id: str
+    sender: str | None = None
+
+
+@dataclass(frozen=True)
 class Settings:
     database_url: str
     secure_cookies: bool = True
@@ -25,6 +32,10 @@ class Settings:
     mail: MailSettings | None = None
     telegram_token: str | None = None
     pdf_font: str | None = None
+    sms: SmsSettings | None = None
+    delay_threshold_minutes: int = 120
+    delay_compensation: Decimal = Decimal("1200.00")
+    cancellation_compensation: Decimal = Decimal("1200.00")
     web_dist: Path = PROJECT_ROOT / 'dist'
 
     @classmethod
@@ -59,7 +70,24 @@ class Settings:
                 password=password,
                 security=security,
             )
+        api_id = values.get("AVIAPRO_SMS_API_ID") or ""
+        sender = values.get("AVIAPRO_SMS_FROM") or None
+        sms = SmsSettings(api_id, sender) if external and api_id else None
+
+        def amount(key):
+            value = Decimal(values.get(key) or "1200.00")
+            if not value.is_finite() or not 0 <= value <= Decimal("99999999.99"):
+                raise RuntimeError(f"Укажите допустимую сумму {key}.")
+            return value.quantize(Decimal("0.01"))
+
+        threshold = int(values.get("AVIAPRO_DELAY_THRESHOLD_MINUTES") or "120")
+        if threshold < 0:
+            raise RuntimeError("Укажите неотрицательный порог задержки в минутах.")
         return cls(
+            sms=sms,
+            delay_threshold_minutes=threshold,
+            delay_compensation=amount("AVIAPRO_DELAY_COMPENSATION_RUB"),
+            cancellation_compensation=amount("AVIAPRO_CANCELLATION_COMPENSATION_RUB"),
             database_url=database_url,
             secure_cookies=not local,
             pii_key=key,

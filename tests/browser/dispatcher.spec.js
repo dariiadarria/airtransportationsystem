@@ -109,14 +109,19 @@ test("диспетчер меняет статус, подтверждает а�
   expect(flight.ok()).toBeTruthy();
   await page.goto("/");
   const row = page.getByRole("row", { name: new RegExp(number) });
-  await row.getByText("Изменить статус", { exact: true }).click();
-  await row.getByLabel("Новый статус").selectOption("delayed");
-  await row.getByRole("button", { name: "Подтвердить статус" }).click();
-  await expect(row.getByText("Задержан", { exact: true })).toBeVisible();
-  await row.getByText("Изменить статус", { exact: true }).click();
-  await row.getByLabel("Новый статус").selectOption("cancelled");
-  await row.getByRole("button", { name: "Подтвердить статус" }).click();
-  await expect(row.getByText("Отменён", { exact: true })).toBeVisible();
+  for (const [status, label] of [["delayed", "Задержан"], ["cancelled", "Отменён"]]) {
+    await row.getByText("Изменить статус", { exact: true }).click();
+    await row.getByLabel("Новый статус").selectOption(status);
+    await row.getByRole("button", { name: "Подтвердить статус" }).click();
+    await page.getByLabel("Категория причины").selectOption("carrier");
+    await page.getByLabel("Причина", { exact: true }).fill("Технические работы");
+    if (status === "delayed") await page.getByLabel(/Расчётное время вылета/).fill(day + "T12:00");
+    await page.getByRole("button", { name: "Подтвердить изменение" }).click();
+    await page.getByRole("button", { name: "Подтвердить перебронирование" }).click();
+    await expect(page.getByRole("heading", { name: "Компенсации" })).toBeVisible();
+    await page.getByRole("link", { name: "Расписание", exact: true }).click();
+    await expect(row.getByText(label, { exact: true })).toBeVisible();
+  }
   await row.getByRole("button", { name: "В архив" }).click();
   await row.getByRole("button", { name: "Подтвердить архивирование" }).click();
   await expect(row).toHaveCount(0);

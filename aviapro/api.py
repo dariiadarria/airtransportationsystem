@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from aviapro.checkin import open_registration
 from aviapro.checkin_api import checkin_routes
 from aviapro.config import Settings
+from aviapro.disruption_api import disruption_routes
 from aviapro.operations_api import operations_routes
 from aviapro.passenger_api import passenger_routes
 from aviapro.telegram import TelegramBot
@@ -182,6 +183,7 @@ def create_router(
     passenger_routes(router, get_db, current_user, settings, bot)
     checkin_routes(router, get_db, current_user, settings)
     operations_routes(router, get_db, current_user, dispatcher)
+    disruption_routes(router, get_db, dispatcher, settings)
     return router
 
 

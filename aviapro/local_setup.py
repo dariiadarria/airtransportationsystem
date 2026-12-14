@@ -25,7 +25,9 @@ def main() -> None:
         "AVIAPRO_SMTP_FROM=\n"
         "AVIAPRO_SMTP_USER=\n"
         "AVIAPRO_SMTP_PASSWORD=\n"
-        "AVIAPRO_SMTP_SECURITY=starttls\n",
+        "AVIAPRO_SMTP_SECURITY=starttls\n"
+        "AVIAPRO_SMS_API_ID=\n"
+        "AVIAPRO_SMS_FROM=\n",
     )
 
 

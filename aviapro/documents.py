@@ -59,12 +59,19 @@ def ticket_pdf(booking: BookingView, font_path: str | None = None) -> bytes:
     canvas.setFont(font, 18)
     canvas.drawString(42, height - 100, "Электронный билет")
     flight = booking.flight
+    departure = flight.estimated_departure or flight.scheduled_departure
+    departure_label = "Расчётный вылет" if flight.estimated_departure else "Вылет"
+    if flight.status == "cancelled":
+        canvas.setFillColor(colors.HexColor("#ac1837"))
+        canvas.setFont(font, 11)
+        canvas.drawString(42, height - 121, "Рейс отменён")
+        canvas.setFillColor(colors.HexColor("#10294b"))
     lines = (
         f"{flight.flight_number} · {flight.origin.city} → {flight.destination.city}",
-        f"Вылет  {flight.scheduled_departure:%d.%m.%Y %H:%M} · {flight.origin.code}",
+        f"{departure_label}  {departure:%d.%m.%Y %H:%M} · {flight.origin.code}",
         f"Прилёт  {flight.scheduled_arrival:%d.%m.%Y %H:%M} · {flight.destination.code}",
         booking.passenger.full_name,
-        f"Бронь {booking.reference} · {booking.fare:.2f} ₽",
+        f"Бронь {booking.reference} · Место {booking.seat_number} · {booking.fare:.2f} ₽",
         f"Билет № {number}",
     )
     for index, line in enumerate(lines):

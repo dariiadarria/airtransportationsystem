@@ -21,7 +21,11 @@ def send_ticket(mail: MailSettings, booking: BookingView, pdf: bytes) -> None:
         f"Номер билета: {number}."
     )
     message.add_attachment(pdf, maintype="application", subtype="pdf", filename=f"ticket-{number}.pdf")
+    send_message(mail, message)
 
+
+
+def send_message(mail: MailSettings, message: EmailMessage) -> None:
     context = create_default_context()
     if mail.security == "tls":
         smtp = SMTP_SSL(mail.host, mail.port, timeout=8, context=context)

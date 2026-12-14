@@ -83,6 +83,7 @@ class FlightView(BaseModel):
     scheduled_arrival: datetime
     status: FlightStatus
     archived_at: datetime | None = None
+    estimated_departure: datetime | None = None
     fare: Fare | None = None
 
 

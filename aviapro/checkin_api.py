@@ -14,7 +14,7 @@ from aviapro.checkin_schemas import (
     SeatSelection,
 )
 from aviapro.config import Settings
-from aviapro.models import Role, UserAccount
+from aviapro.models import FlightStatus, Role, UserAccount
 from aviapro.passenger_data import PassengerData
 from aviapro.passenger_schemas import TicketNumber
 from aviapro.schedule import find_flight, flight_view
@@ -43,6 +43,8 @@ def checkin_routes(router: APIRouter, get_db, current_user, settings: Settings) 
     def completed_case(db: Session, flight_id: int, ticket_number: str) -> CheckInView:
         flight = find_flight(db, flight_id)
         booking = service.lookup_booking(db, flight.id, "ticket", ticket_number)
+        if flight.status == FlightStatus.CANCELLED:
+            raise HTTPException(409, "Документы регистрации на отменённый рейс недействительны.")
         if booking.check_in is None or booking.check_in.checked_in_at is None:
             raise HTTPException(status_code=409, detail="Сначала завершите регистрацию.")
         return service.view(db, flight, booking, data)

@@ -572,13 +572,15 @@ function ElectronicTicket({ booking, onError }) {
         <h1>Электронный билет</h1>
         <p>Оплачено <span>·</span> {emailMessages[emailStatus]} {emailStatus !== "not_configured" && passenger.email}</p>
         <ActionError error={email.error} />
+        {flight.status === "cancelled" && <p className="alert" role="status">Рейс отменён. Обратись к авиакомпании для подбора рейса или возврата.</p>}
+        {flight.estimated_departure && <p className="notice" role="status">Расчётное время вылета {formatDate(dateInput(flight.estimated_departure))} в {timeInput(flight.estimated_departure)}.</p>}
       </div>
       <article className="passenger-card ticket-card">
         <div className="ticket-main">
           <div className="ticket-meta">
             <strong>{flight.flight_number}</strong>
             <span>{formatDate(dateInput(flight.scheduled_departure))}</span>
-            <span>Эконом · Бронь {booking.reference}</span>
+            <span>Эконом · Бронь {booking.reference} · Место {current.seat_number}</span>
           </div>
           <div className="ticket-route">
             <div><strong>{timeInput(flight.scheduled_departure)}</strong><span>{flight.origin.city}</span></div>

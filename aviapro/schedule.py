@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from aviapro.disruption_models import FlightDisruption
 from aviapro.errors import invalid_fields
 from aviapro.models import (
     ACTIVE_BOOKING_STATUSES,
@@ -177,11 +178,16 @@ def change_status(db: Session, flight: Flight, status: str, actor_id: int) -> Fl
         return flight_view(flight)
     if flight.status in (FlightStatus.DEPARTED, FlightStatus.CANCELLED):
         raise HTTPException(409, "Рейс уже завершён или отменён.")
-    labels = {"delayed": "задержан", "departed": "вылетел", "cancelled": "отменён"}
+    if status in (FlightStatus.DELAYED, FlightStatus.CANCELLED):
+        raise HTTPException(409, "Укажите причину и обработайте пассажиров в разделе «Управление рейсами».")
+    if db.scalar(select(FlightDisruption.id).where(
+        FlightDisruption.flight_id == flight.id, FlightDisruption.confirmed_at.is_(None)
+    )) is not None:
+        raise HTTPException(409, "Сначала завершите обработку задержки.")
     flight.status = status
     db.add(FlightNotice(
         flight_id=flight.id, actor_id=actor_id,
-        message=f"Рейс {flight.flight_number} {labels[status]}.",
+        message=f"Рейс {flight.flight_number} вылетел.",
     ))
     db.commit()
     return flight_view(flight)
@@ -192,6 +198,10 @@ def archive_flight(db: Session, flight: Flight, actor_id: int) -> None:
         return
     if flight.status != FlightStatus.CANCELLED:
         raise HTTPException(409, "В архив можно перенести только отменённый рейс.")
+    if db.scalar(select(FlightDisruption.id).where(
+        FlightDisruption.flight_id == flight.id, FlightDisruption.confirmed_at.is_(None)
+    )) is not None:
+        raise HTTPException(409, "Сначала завершите перебронирование пассажиров.")
     flight.archived_at = datetime.now(timezone.utc)
     db.add(FlightNotice(
         flight_id=flight.id, actor_id=actor_id,
@@ -224,5 +234,7 @@ def flight_view(flight: Flight) -> FlightView:
         scheduled_arrival=flight.scheduled_arrival.astimezone(ZoneInfo(flight.destination.time_zone)),
         status=flight.status,
         archived_at=flight.archived_at,
+        estimated_departure=flight.estimated_departure.astimezone(ZoneInfo(flight.origin.time_zone))
+        if flight.estimated_departure else None,
         fare=flight.fare,
     )

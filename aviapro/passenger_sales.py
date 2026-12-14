@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from aviapro.disruption_models import DisruptionPassenger, FlightDisruption
 from aviapro.config import Settings
 from aviapro.documents import ticket_pdf
 from aviapro.errors import invalid_fields
@@ -36,7 +37,7 @@ from aviapro.passenger_schemas import (
 )
 from aviapro.schedule import find_flight, flight_view
 
-SELLABLE_STATUSES = (FlightStatus.SCHEDULED, FlightStatus.CHECK_IN, FlightStatus.DELAYED)
+SELLABLE_STATUSES = (FlightStatus.SCHEDULED, FlightStatus.CHECK_IN)
 
 
 def available_seats():
@@ -217,6 +218,16 @@ def pay(db: Session, booking: Booking, data: PassengerData, *, approved: bool) -
     raise HTTPException(status_code=503, detail="Не удалось выпустить билет. Повтори попытку.")
 
 
+def latest_disruption(db, booking):
+    return db.execute(
+        select(FlightDisruption.kind, Flight.flight_number, DisruptionPassenger.replacement_flight_id)
+        .join(DisruptionPassenger, DisruptionPassenger.disruption_id == FlightDisruption.id)
+        .join(Flight, Flight.id == FlightDisruption.flight_id)
+        .where(DisruptionPassenger.booking_id == booking.id)
+        .order_by(FlightDisruption.id.desc()).limit(1)
+    ).first()
+
+
 def booking_view(booking: Booking, data: PassengerData, settings: Settings) -> BookingView:
     ticket = None
     if booking.ticket is not None:
@@ -232,7 +243,7 @@ def booking_view(booking: Booking, data: PassengerData, settings: Settings) -> B
             ticket_number=record.ticket_number, issued_at=record.issued_at, email_status=email_status
         )
     return BookingView(
-        reference=booking.reference, status=booking.status, fare=booking.fare,
+        reference=booking.reference, status=booking.status, fare=booking.fare, seat_number=booking.seat_number,
         flight=flight_view(booking.flight), passenger=data.decrypt(booking.passenger), ticket=ticket,
     )
 
@@ -266,6 +277,8 @@ def ticket_status(db: Session, number: str) -> TicketStatusView:
         raise HTTPException(status_code=404, detail="Билет не найден.")
     booking = ticket.booking
     flight = booking.flight
+    disruption = latest_disruption(db, booking)
+    view = flight_view(flight)
     return TicketStatusView(
         ticket_number=ticket.ticket_number,
         flight_number=flight.flight_number,
@@ -274,6 +287,9 @@ def ticket_status(db: Session, number: str) -> TicketStatusView:
         seat_number=booking.seat_number,
         origin_city=flight.origin.city,
         destination_city=flight.destination.city,
-        departure_at=flight_view(flight).scheduled_departure,
+        departure_at=view.estimated_departure or view.scheduled_departure,
+        estimated=view.estimated_departure is not None,
+        previous_flight_number=disruption.flight_number if disruption and disruption.replacement_flight_id else None,
+        previous_flight_status=disruption.kind if disruption and disruption.replacement_flight_id else None,
         gate=flight.gate,
     )

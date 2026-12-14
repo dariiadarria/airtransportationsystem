@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from aviapro.api import create_router
 from aviapro.config import Settings
+from aviapro.disruption_notifications import run_outbox
 from aviapro.errors import invalid_fields
 from aviapro.telegram import TelegramBot
 
@@ -51,12 +52,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        task = asyncio.create_task(bot.run(app)) if bot.token else None
+        tasks = []
+        if bot.token:
+            tasks.append(asyncio.create_task(bot.run(app)))
+        if settings.mail or settings.sms:
+            tasks.append(asyncio.create_task(run_outbox(session_factory, settings)))
         try:
             yield
         finally:
-            if task:
+            for task in tasks:
                 task.cancel()
+            for task in tasks:
                 with suppress(asyncio.CancelledError):
                     await task
             engine.dispose()

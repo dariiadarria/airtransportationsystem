@@ -31,13 +31,19 @@ def format_status(status: TicketStatusView) -> str:
     booking_label = {
         "paid": "Оплачено", "awaiting_payment": "Ожидает оплаты", "cancelled": "Отменено",
     }.get(status.booking_status, "Уточните статус в личном кабинете")
+    previous = (
+        f"Перебронирование с рейса {status.previous_flight_number} "
+        f"({STATUSES.get(status.previous_flight_status, status.previous_flight_status)}).\n"
+        if status.previous_flight_number else ""
+    )
+    departure_label = "Расчётный вылет" if status.estimated else "Вылет"
     return (
-        f"Рейс {status.flight_number}\n"
+        previous + f"Рейс {status.flight_number}\n"
         f"Статус: {STATUSES.get(status.flight_status, status.flight_status)}\n"
         f"Маршрут: {status.origin_city} → {status.destination_city}\n"
         f"Бронирование: {booking_label}\n"
         f"Место: {status.seat_number}\n"
-        f"Вылет: {status.departure_at:%d.%m.%Y %H:%M} (местное время)\n"
+        f"{departure_label}: {status.departure_at:%d.%m.%Y %H:%M} (местное время)\n"
         f"Выход на посадку: {status.gate or 'пока не назначен'}"
     )
 
